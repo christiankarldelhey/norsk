@@ -78,9 +78,17 @@ export type zoom = number;
 export type center = [number, number];
 export type bbox = [number, number, number, number] | null;
 
+export type MapViewportBounds = {
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+};
+
 export type MapStoreState = {
   zoom: zoom;
   center: center;
+  viewportBounds: MapViewportBounds | null;
   selectedListing: NorskListing | null;
   detailOpen: boolean;
   mobileDetailOpen: boolean;

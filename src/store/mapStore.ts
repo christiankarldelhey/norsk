@@ -1,10 +1,11 @@
 import { defineStore } from 'pinia';
-import type { MapStoreState, zoom, center, bbox, ListingCategory, NorskListing } from '@/types/norsk';
+import type { MapStoreState, MapViewportBounds, zoom, center, bbox, ListingCategory, NorskListing } from '@/types/norsk';
 
 export const useMapStore = defineStore('map', {
   state: () => ({
     zoom: 5,
     center: [64.5, 11.5] as center,
+    viewportBounds: null,
     selectedListing: null,
     detailOpen: false,
     mobileDetailOpen: false,
@@ -67,6 +68,9 @@ export const useMapStore = defineStore('map', {
     },
     setCenter(newCenter: center): void {
       this.center = newCenter;
+    },
+    setViewportBounds(bounds: MapViewportBounds): void {
+      this.viewportBounds = bounds;
     },
     triggerFlyTo(center: center, zoom?: zoom, bbox?: bbox) {
       this.flyToTarget = { center, zoom, bbox };

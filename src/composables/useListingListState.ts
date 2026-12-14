@@ -2,15 +2,13 @@ import { reactive } from 'vue';
 import type { ListingCategory } from '@/types/norsk';
 
 type ListingListCategoryState = {
-  collapsedPlaces: Record<string, boolean>;
-  visibleCounts: Record<string, number>;
+  visibleCount: number | null;
   scrollTop: number;
   filtersOpen: boolean;
 };
 
 const createCategoryState = (): ListingListCategoryState => ({
-  collapsedPlaces: {},
-  visibleCounts: {},
+  visibleCount: null,
   scrollTop: 0,
   filtersOpen: false,
 });
@@ -21,20 +19,12 @@ const listState = reactive<Record<ListingCategory, ListingListCategoryState>>({
 });
 
 export function useListingListState() {
-  const getCollapsed = (category: ListingCategory, place: string): boolean | undefined => {
-    return listState[category].collapsedPlaces[place];
+  const getVisibleCount = (category: ListingCategory, fallback: number): number => {
+    return listState[category].visibleCount ?? fallback;
   };
 
-  const setCollapsed = (category: ListingCategory, place: string, collapsed: boolean): void => {
-    listState[category].collapsedPlaces[place] = collapsed;
-  };
-
-  const getVisibleCount = (category: ListingCategory, place: string, fallback: number): number => {
-    return listState[category].visibleCounts[place] ?? fallback;
-  };
-
-  const setVisibleCount = (category: ListingCategory, place: string, count: number): void => {
-    listState[category].visibleCounts[place] = count;
+  const setVisibleCount = (category: ListingCategory, count: number): void => {
+    listState[category].visibleCount = count;
   };
 
   const getScrollTop = (category: ListingCategory): number => {
@@ -54,8 +44,6 @@ export function useListingListState() {
   };
 
   return {
-    getCollapsed,
-    setCollapsed,
     getVisibleCount,
     setVisibleCount,
     getScrollTop,

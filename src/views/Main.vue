@@ -11,11 +11,15 @@ import { useListings } from '../composables/useListings';
 import { useListingSearch } from '../composables/useListingSearch';
 import { useMapStore } from '../store/mapStore';
 import { useMobile } from '../composables/useMobile';
+import { filterListingsByViewport } from '@/utils/listings';
 
 const { isMobile } = useMobile();
 const mapStore = useMapStore();
 const { jobPostings, rentalListings } = useListings();
 const { isSearchActive, searchResults } = useListingSearch();
+
+const viewportJobPostings = computed(() => filterListingsByViewport(jobPostings.value, mapStore.viewportBounds));
+const viewportRentalListings = computed(() => filterListingsByViewport(rentalListings.value, mapStore.viewportBounds));
 
 const visibleListings = computed(() => {
   if (isSearchActive.value) return searchResults.value;
@@ -74,8 +78,8 @@ const closeMobileDetail = () => {
     :default-open="true"
     style="--sidebar-width: 35rem;">
     <NorskSidebar
-      :job-postings="jobPostings"
-      :rental-listings="rentalListings" />
+      :job-postings="viewportJobPostings"
+      :rental-listings="viewportRentalListings" />
 
     <SearchBar />
 
@@ -91,8 +95,8 @@ const closeMobileDetail = () => {
     <MobileMenu
       v-if="isMobile"
       :open="mapStore.sidebarExpanded"
-      :job-postings="jobPostings"
-      :rental-listings="rentalListings"
+      :job-postings="viewportJobPostings"
+      :rental-listings="viewportRentalListings"
       @update:open="closeMobileMenu" />
   </SidebarProvider>
 

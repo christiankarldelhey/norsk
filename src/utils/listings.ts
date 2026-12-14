@@ -1,4 +1,4 @@
-import type { JobPosting, ListingCategory, ListingTranslations, NorskListing, RentalListing } from '@/types/norsk';
+import type { JobPosting, ListingTranslations, MapViewportBounds, NorskListing, RentalListing } from '@/types/norsk';
 
 const validSources = new Set(['eures', 'finn', 'airbnb', 'other']);
 
@@ -182,30 +182,16 @@ export const getRentalPriceLabel = (rental: RentalListing): string => {
   return `${formatNok(rental.priceNok)} / ${periodLabels[rental.pricePeriod]}`;
 };
 
-export interface ListingGroup<T extends NorskListing> {
-  place: string;
-  listings: T[];
-}
+export const isListingInViewport = (listing: NorskListing, bounds: MapViewportBounds): boolean => {
+  const { latitude, longitude } = listing.location;
+  const withinLatitude = latitude >= bounds.south && latitude <= bounds.north;
+  const withinLongitude = bounds.west <= bounds.east
+    ? longitude >= bounds.west && longitude <= bounds.east
+    : longitude >= bounds.west || longitude <= bounds.east;
+  return withinLatitude && withinLongitude;
+};
 
-export const groupListingsByPlace = <T extends NorskListing>(listings: T[], category: ListingCategory): ListingGroup<T>[] => {
-  const groups = listings.reduce<Record<string, T[]>>((accumulator, listing) => {
-    const place = getListingPlace(listing);
-    accumulator[place] = accumulator[place] || [];
-    accumulator[place].push(listing);
-    return accumulator;
-  }, {});
-
-  return Object.entries(groups)
-    .map(([place, groupListings]) => ({
-      place,
-      listings: [...groupListings].sort((a, b) => {
-        if (category === 'employment') {
-          return (b.publishedAt || '').localeCompare(a.publishedAt || '');
-        }
-        const aPrice = (a as RentalListing).estimatedMonthlyNok ?? Number.POSITIVE_INFINITY;
-        const bPrice = (b as RentalListing).estimatedMonthlyNok ?? Number.POSITIVE_INFINITY;
-        return aPrice - bPrice;
-      }),
-    }))
-    .sort((a, b) => b.listings.length - a.listings.length || a.place.localeCompare(b.place));
+export const filterListingsByViewport = <T extends NorskListing>(listings: T[], bounds: MapViewportBounds | null): T[] => {
+  if (!bounds) return listings;
+  return listings.filter((listing) => isListingInViewport(listing, bounds));
 };

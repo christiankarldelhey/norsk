@@ -153,12 +153,19 @@ const renderListings = () => {
   clusterLayer.addLayers(markers);
 };
 
-const moveMapCenter = () => {
+const updateMapViewState = () => {
   if (mapStore.flyToTarget || !mapRef.value?.leafletObject) return;
   const map = mapRef.value.leafletObject;
   const mapCenter = map.getCenter();
+  const bounds = map.getBounds();
   mapStore.setCenter([mapCenter.lat, mapCenter.lng]);
   mapStore.setZoom(map.getZoom());
+  mapStore.setViewportBounds({
+    west: bounds.getWest(),
+    south: bounds.getSouth(),
+    east: bounds.getEast(),
+    north: bounds.getNorth(),
+  });
 };
 
 const applyFlyToTarget = (target: { center: center; zoom?: number; bbox?: bbox }) => {
@@ -183,6 +190,7 @@ const applyFlyToTarget = (target: { center: center; zoom?: number; bbox?: bbox }
     mapStore.setCenter(target.center);
   }
   mapStore.clearFlyToTarget();
+  updateMapViewState();
 };
 
 const onMapReady = () => {
@@ -194,6 +202,7 @@ const onMapReady = () => {
     map.removeControl(map.zoomControl);
   }
   renderListings();
+  updateMapViewState();
   if (mapStore.flyToTarget) applyFlyToTarget(mapStore.flyToTarget);
 };
 
@@ -244,7 +253,7 @@ watch(
   () => {
     setTimeout(() => {
       mapRef.value?.leafletObject?.invalidateSize();
-      moveMapCenter();
+      updateMapViewState();
     }, 120);
   }
 );
@@ -268,7 +277,8 @@ onBeforeUnmount(() => {
     ref="mapRef"
     v-model:zoom="mapStore.zoom"
     :center="mapStore.center"
-    @moveend="moveMapCenter"
+    @moveend="updateMapViewState"
+    @zoomend="updateMapViewState"
     @ready="onMapReady">
     <l-tile-layer
       :url="mapsList.carto"
