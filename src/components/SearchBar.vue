@@ -1,91 +1,71 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
 import { Input } from '@/components/ui/input';
-import { MapPin } from 'lucide-vue-next';
-import { useSearchLocation } from '../composables/useSearchLocation';
-import type { GeoFeature } from '../composables/useSearchLocation';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-import type { center, bbox } from '@/types/norsk';
+import { Briefcase, Home, Search, X } from 'lucide-vue-next';
 import { useMapStore } from '../store/mapStore';
 import { useMobile } from '../composables/useMobile';
+import { useListingSearch } from '../composables/useListingSearch';
+import type { ListingCategory } from '@/types/norsk';
 
 const { isMobile } = useMobile();
 const mapStore = useMapStore();
-const { autocompleteSearchLocation } = useSearchLocation();
+const { query, clearSearch } = useListingSearch();
 
-const term = ref('');
-const isPopoverOpen = ref(false);
-const autocompleteResults = ref<GeoFeature[] | null>(null);
-
-const handleAutocomplete = async () => {
-  if (term.value.trim().length < 2) {
-    autocompleteResults.value = null;
-    isPopoverOpen.value = false;
-    return;
-  }
-  const results = await autocompleteSearchLocation(term.value);
-  autocompleteResults.value = results || null;
-  isPopoverOpen.value = Boolean(results?.length);
+const categoryIndicatorClass = (category: ListingCategory): string => {
+  if (!mapStore.visibleCategories[category]) return 'bg-gray-100 text-gray-400';
+  return category === 'employment' ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700';
 };
 
-const closeAndGoToLocation = (coordinates: center, bbox?: bbox) => {
-  term.value = '';
-  autocompleteResults.value = null;
-  isPopoverOpen.value = false;
-  const [lng, lat] = coordinates;
-  mapStore.triggerFlyTo([lat, lng], 11, bbox);
+const categoryIndicatorTitle = (category: ListingCategory): string => {
+  const label = category === 'employment' ? 'empleos' : 'alquileres';
+  return mapStore.visibleCategories[category] ? `Buscando en ${label}` : `No se busca en ${label}`;
 };
-
-watch(term, (newValue) => {
-  if (!newValue) isPopoverOpen.value = false;
-});
 </script>
 
 <template>
-  <Popover v-model:open="isPopoverOpen">
+  <div
+    class="fixed top-5 z-9999 flex items-center"
+    :class="isMobile ? 'right-2' : 'right-5'">
     <div
-      class="fixed top-5 z-9999 flex items-center"
-      :class="isMobile ? 'right-2' : 'right-5'">
-      <div
-        class="relative rounded-xl bg-white shadow-lg ring-1 ring-black/5"
-        :class="isMobile ? 'w-52' : 'w-80'">
-        <PopoverTrigger as-child>
-          <Input
-            v-model="term"
-            autocomplete="off"
-            id="search"
-            type="text"
-            :placeholder="$t('search_placeholder')"
-            class="w-full border-0 pl-10 shadow-none focus-visible:ring-0"
-            @keyup="handleAutocomplete" />
-        </PopoverTrigger>
-        <span class="absolute left-3 top-1/2 -translate-y-1/2">
-          <MapPin class="h-4 w-4 text-muted-foreground" />
-        </span>
-      </div>
+      class="relative rounded-xl bg-white shadow-lg ring-1 ring-black/5"
+      :class="isMobile ? 'w-56' : 'w-80'">
+      <Input
+        v-model="query"
+        autocomplete="off"
+        id="search"
+        type="text"
+        :placeholder="$t('search_placeholder')"
+        class="h-10 w-full border-0 pl-10 pr-24 shadow-none focus-visible:ring-0" />
+      <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2">
+        <Search class="h-4 w-4 text-muted-foreground" />
+      </span>
 
-      <PopoverContent
-        v-if="autocompleteResults && autocompleteResults.length > 0"
-        class="z-9999 rounded-xl bg-white shadow-lg"
-        :class="isMobile ? 'w-60' : 'w-80'"
-        side="bottom"
-        align="start">
-        <ul>
-          <li
-            v-for="result in autocompleteResults"
-            :key="result.properties.place_id"
-            class="cursor-pointer rounded-lg p-2 text-sm hover:bg-gray-100"
-            @click="closeAndGoToLocation(result.geometry.coordinates, result.bbox)">
-            {{ result.properties.address_line1 }},
-            {{ result.properties.city ? result.properties.city + ', ' : '' }}
-            {{ result.properties.country ?? '' }}
-          </li>
-        </ul>
-      </PopoverContent>
+      <div class="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
+        <span class="pointer-events-none flex items-center gap-1">
+          <span
+            :title="categoryIndicatorTitle('employment')"
+            :aria-label="categoryIndicatorTitle('employment')"
+            class="flex h-6 w-6 items-center justify-center rounded-full transition-colors"
+            :class="categoryIndicatorClass('employment')">
+            <Briefcase class="h-3.5 w-3.5" />
+          </span>
+          <span
+            :title="categoryIndicatorTitle('rental')"
+            :aria-label="categoryIndicatorTitle('rental')"
+            class="flex h-6 w-6 items-center justify-center rounded-full transition-colors"
+            :class="categoryIndicatorClass('rental')">
+            <Home class="h-3.5 w-3.5" />
+          </span>
+        </span>
+        <button
+          v-if="query"
+          type="button"
+          title="Limpiar búsqueda"
+          aria-label="Limpiar búsqueda"
+          class="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
+          @click="clearSearch">
+          <X class="h-3.5 w-3.5" />
+        </button>
+      </div>
     </div>
-  </Popover>
+  </div>
 </template>

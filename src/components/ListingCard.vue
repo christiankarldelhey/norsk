@@ -1,0 +1,75 @@
+<script setup lang="ts">
+import { Briefcase, Home, MapPin } from 'lucide-vue-next';
+import type { NorskListing } from '@/types/norsk';
+import {
+  getEmploymentSummary,
+  getListingPlace,
+  getRentalPriceLabel,
+  getRentalSummary,
+} from '@/utils/listings';
+
+const props = withDefaults(defineProps<{
+  listing: NorskListing;
+  showPlace?: boolean;
+}>(), {
+  showPlace: false,
+});
+
+const emit = defineEmits<{
+  select: [listing: NorskListing];
+}>();
+
+const getPrimaryMeta = (listing: NorskListing): string => {
+  return listing.category === 'employment' ? getEmploymentSummary(listing) : getRentalPriceLabel(listing);
+};
+
+const getSecondaryMeta = (listing: NorskListing): string => {
+  return listing.category === 'employment' ? (listing.salaryText || '') : getRentalSummary(listing);
+};
+
+const getListingImage = (listing: NorskListing): string | undefined => {
+  if (listing.imageUrl) return listing.imageUrl;
+  if (listing.category === 'rental') return listing.images?.[0];
+  return undefined;
+};
+</script>
+
+<template>
+  <button
+    type="button"
+    data-listing-card
+    class="flex w-full cursor-pointer gap-3 border-b p-4 text-left text-primary transition-colors hover:bg-secondary"
+    @click="emit('select', props.listing)">
+    <div class="relative h-20 w-28 shrink-0 overflow-hidden rounded-xl">
+      <img
+        v-if="getListingImage(props.listing)"
+        :src="getListingImage(props.listing)"
+        :alt="props.listing.title"
+        loading="lazy"
+        class="h-full w-full object-cover" />
+      <div
+        v-else
+        class="flex h-full w-full items-center justify-center"
+        :class="props.listing.category === 'employment'
+          ? 'bg-gradient-to-br from-blue-50 via-blue-100 to-slate-100 text-blue-700'
+          : 'bg-gradient-to-br from-emerald-50 via-emerald-100 to-lime-50 text-emerald-700'">
+        <Briefcase v-if="props.listing.category === 'employment'" class="h-7 w-7" />
+        <Home v-else class="h-7 w-7" />
+      </div>
+    </div>
+
+    <div class="min-w-0 flex-1">
+      <p v-if="props.showPlace" class="mb-1 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+        <MapPin class="h-3 w-3" /> {{ getListingPlace(props.listing) }}
+      </p>
+      <h4 class="line-clamp-2 pb-1 text-sm font-semibold leading-snug">{{ props.listing.title }}</h4>
+      <p class="line-clamp-1 text-xs font-medium" :class="props.listing.category === 'employment' ? 'text-blue-700' : 'text-emerald-700'">
+        {{ getPrimaryMeta(props.listing) }}
+      </p>
+      <p v-if="getSecondaryMeta(props.listing)" class="mt-1 line-clamp-1 text-xs text-gray-500">
+        {{ getSecondaryMeta(props.listing) }}
+      </p>
+      <p class="mt-1 line-clamp-2 text-xs leading-relaxed text-gray-600">{{ props.listing.description }}</p>
+    </div>
+  </button>
+</template>

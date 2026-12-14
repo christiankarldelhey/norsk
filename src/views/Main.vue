@@ -8,17 +8,52 @@ import MobileListingDetail from '../components/MobileListingDetail.vue';
 import MobileOptions from '../components/MobileOptions.vue';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { useListings } from '../composables/useListings';
+import { useListingSearch } from '../composables/useListingSearch';
 import { useMapStore } from '../store/mapStore';
 import { useMobile } from '../composables/useMobile';
 
 const { isMobile } = useMobile();
 const mapStore = useMapStore();
 const { jobPostings, rentalListings } = useListings();
+const { isSearchActive, searchResults } = useListingSearch();
 
-const visibleListings = computed(() => [
-  ...(mapStore.visibleCategories.employment ? jobPostings.value : []),
-  ...(mapStore.visibleCategories.rental ? rentalListings.value : []),
-]);
+const visibleListings = computed(() => {
+  if (isSearchActive.value) return searchResults.value;
+  return [
+    ...(mapStore.visibleCategories.employment ? jobPostings.value : []),
+    ...(mapStore.visibleCategories.rental ? rentalListings.value : []),
+  ];
+});
+
+let fitSearchResultsTimeout: ReturnType<typeof setTimeout> | undefined;
+
+const fitMapToSearchResults = () => {
+  if (!isSearchActive.value || !searchResults.value.length) return;
+
+  const latitudes = searchResults.value.map((listing) => listing.location.latitude);
+  const longitudes = searchResults.value.map((listing) => listing.location.longitude);
+  const south = Math.min(...latitudes);
+  const north = Math.max(...latitudes);
+  const west = Math.min(...longitudes);
+  const east = Math.max(...longitudes);
+  const center: [number, number] = [(south + north) / 2, (west + east) / 2];
+
+  if (searchResults.value.length === 1 || (south === north && west === east)) {
+    mapStore.triggerFlyTo(center, 12);
+    return;
+  }
+
+  mapStore.triggerFlyTo(center, undefined, [west, south, east, north]);
+};
+
+watch(isSearchActive, (active) => {
+  if (active) mapStore.setSidebarExpanded(true);
+});
+
+watch(searchResults, () => {
+  if (fitSearchResultsTimeout) clearTimeout(fitSearchResultsTimeout);
+  fitSearchResultsTimeout = setTimeout(fitMapToSearchResults, 160);
+}, { flush: 'post' });
 
 watch(isMobile, (mobile) => {
   mapStore.setSidebarExpanded(!mobile);

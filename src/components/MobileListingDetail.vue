@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Sheet, SheetContent } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import ListingDetail from './ListingDetail.vue';
 import { useMapStore } from '../store/mapStore';
 
@@ -28,6 +28,8 @@ const backToList = () => {
   <div class="mobile-sheet block md:hidden">
     <Sheet :open="open" @update:open="close">
       <SheetContent side="bottom" class="!z-9999 mb-12 h-[72vh] w-full overflow-y-auto overflow-x-hidden bg-background p-0">
+        <SheetTitle class="sr-only">Detalle del anuncio</SheetTitle>
+        <SheetDescription class="sr-only">Información completa del anuncio seleccionado.</SheetDescription>
         <ListingDetail
           v-if="mapStore.selectedListing"
           :listing="mapStore.selectedListing"

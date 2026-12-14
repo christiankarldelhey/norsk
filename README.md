@@ -22,7 +22,7 @@ La app es completamente estática: no usa backend, base de datos ni servidor pro
 - Producción: <https://christiankarldelhey.github.io/norsk/>
 - Workflow: `.github/workflows/deploy.yml`
 
-Las claves frontend de mapas/geocodificación se configuran como GitHub Actions secrets `VITE_CARTO_API_KEY` y `VITE_GEOAPIFY_API_KEY`. `GEMINI_API_KEY` solo se usa localmente para actualizar/traducir datos y no debe subirse como secreto del frontend.
+La key frontend del mapa se configura como GitHub Actions secret `VITE_CARTO_API_KEY`. `GEMINI_API_KEY` solo se usa localmente para actualizar/traducir datos y no debe subirse como secreto del frontend.
 
 ## Datos
 

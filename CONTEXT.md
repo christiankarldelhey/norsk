@@ -12,6 +12,14 @@ _Avoid_: pin, marker, result, video
 The top-level classification of a Listing: employment or rental.
 _Avoid_: topic, search type, type
 
+**Listing Search**:
+A temporary view of existing Listings selected by a text query. Listing Search does not change a Listing's Listing Category and is not itself a Listing Category.
+_Avoid_: search category, result type
+
+**Search Result**:
+A Listing included in the active Listing Search. A Search Result remains a Job Posting or Rental Listing and does not acquire a separate Listing Category.
+_Avoid_: result listing, search item
+
 **Job Posting**:
 A concrete employment opportunity advertised for a location in Norway.
 _Avoid_: job, vacancy, position, employment ad

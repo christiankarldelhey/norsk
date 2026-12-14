@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Briefcase, Home, List, XIcon } from 'lucide-vue-next';
+import { Briefcase, Home, List, Search, XIcon } from 'lucide-vue-next';
 import {
   Sidebar,
   SidebarContent,
@@ -14,6 +14,8 @@ import { useSidebar } from '@/components/ui/sidebar/utils';
 import { Button } from '@/components/ui/button';
 import ListingDetail from './ListingDetail.vue';
 import ListingList from './ListingList.vue';
+import SearchResultsList from './SearchResultsList.vue';
+import { useListingSearch } from '../composables/useListingSearch';
 import { useMapStore } from '../store/mapStore';
 import type { JobPosting, ListingCategory, NorskListing, RentalListing } from '@/types/norsk';
 
@@ -24,6 +26,12 @@ const props = defineProps<{
 
 const mapStore = useMapStore();
 const { state } = useSidebar();
+const {
+  activeQuery,
+  hasVisibleSearchScope,
+  isSearchActive,
+  searchResults,
+} = useListingSearch();
 
 const activeListings = computed<NorskListing[]>(() => {
   return mapStore.selectedCategory === 'employment' ? props.jobPostings : props.rentalListings;
@@ -109,23 +117,31 @@ const openDetail = (listing: NorskListing) => {
         <div v-if="state === 'expanded'" data-list-scroll-container class="h-screen flex-1 overflow-y-auto bg-background">
           <div class="sticky top-0 z-10 flex cursor-default flex-row items-center justify-between gap-3 border-b bg-background p-4 text-primary shadow-sm">
             <div class="flex min-w-0 flex-row items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                class="rounded-full"
-                :class="tabClass('employment')"
-                @click="mapStore.setCategory('employment', true)">
-                <Briefcase class="mr-1 h-4 w-4" /> Empleo
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                class="rounded-full"
-                :class="tabClass('rental')"
-                @click="mapStore.setCategory('rental', true)">
-                <Home class="mr-1 h-4 w-4" /> Alquileres
-              </Button>
-              <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">{{ activeListings.length }}</span>
+              <template v-if="isSearchActive">
+                <div class="flex items-center rounded-full bg-slate-700 px-3 py-1.5 text-sm font-semibold text-white">
+                  <Search class="mr-1 h-4 w-4" /> Resultados
+                </div>
+                <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">{{ searchResults.length }}</span>
+              </template>
+              <template v-else>
+                <Button
+                  type="button"
+                  size="sm"
+                  class="rounded-full"
+                  :class="tabClass('employment')"
+                  @click="mapStore.setCategory('employment', true)">
+                  <Briefcase class="mr-1 h-4 w-4" /> Empleo
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  class="rounded-full"
+                  :class="tabClass('rental')"
+                  @click="mapStore.setCategory('rental', true)">
+                  <Home class="mr-1 h-4 w-4" /> Alquileres
+                </Button>
+                <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">{{ activeListings.length }}</span>
+              </template>
             </div>
             <button type="button" title="Cerrar panel" class="cursor-pointer" @click="mapStore.setSidebarExpanded(false)">
               <XIcon class="h-5 w-5" />
@@ -136,6 +152,12 @@ const openDetail = (listing: NorskListing) => {
             v-if="mapStore.detailOpen && mapStore.selectedListing"
             :listing="mapStore.selectedListing"
             @back="mapStore.closeDetail()" />
+          <SearchResultsList
+            v-else-if="isSearchActive"
+            :results="searchResults"
+            :query="activeQuery"
+            :has-visible-scope="hasVisibleSearchScope"
+            @select="openDetail" />
           <ListingList
             v-else
             :listings="activeListings"

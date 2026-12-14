@@ -1,15 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
-import { Briefcase, ChevronDownIcon, ChevronUpIcon, Home, MapPin } from 'lucide-vue-next';
+import { ChevronDownIcon, ChevronUpIcon, MapPin } from 'lucide-vue-next';
 import type { ListingCategory, NorskListing } from '@/types/norsk';
+import ListingCard from './ListingCard.vue';
 import ListingFilters from './ListingFilters.vue';
 import { useListingListState } from '../composables/useListingListState';
-import {
-  getEmploymentSummary,
-  getRentalPriceLabel,
-  getRentalSummary,
-  groupListingsByPlace,
-} from '@/utils/listings';
+import { groupListingsByPlace } from '@/utils/listings';
 
 const props = defineProps<{
   listings: NorskListing[];
@@ -55,10 +51,14 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  saveScrollPosition();
   scrollContainer?.removeEventListener('scroll', saveScrollPosition);
   if (restoreScrollFrame !== undefined) cancelAnimationFrame(restoreScrollFrame);
 });
+
+const selectListing = (listing: NorskListing) => {
+  saveScrollPosition();
+  emit('select', listing);
+};
 
 watch(() => props.category, async () => {
   await nextTick();
@@ -91,19 +91,6 @@ const showMore = (place: string) => {
   listState.setVisibleCount(props.category, place, getVisibleCount(place) + visibleCountStep);
 };
 
-const getPrimaryMeta = (listing: NorskListing): string => {
-  return listing.category === 'employment' ? getEmploymentSummary(listing) : getRentalPriceLabel(listing);
-};
-
-const getSecondaryMeta = (listing: NorskListing): string => {
-  return listing.category === 'employment' ? (listing.salaryText || '') : getRentalSummary(listing);
-};
-
-const getListingImage = (listing: NorskListing): string | undefined => {
-  if (listing.imageUrl) return listing.imageUrl;
-  if (listing.category === 'rental') return listing.images?.[0];
-  return undefined;
-};
 </script>
 
 <template>
@@ -129,41 +116,11 @@ const getListingImage = (listing: NorskListing): string | undefined => {
       </button>
 
       <div v-if="!isCollapsed(group.place, groupIndex)">
-        <button
+        <ListingCard
           v-for="listing in group.listings.slice(0, getVisibleCount(group.place))"
           :key="listing.id"
-          type="button"
-          class="flex w-full cursor-pointer gap-3 border-b p-4 text-left text-primary transition-colors hover:bg-secondary"
-          @click="emit('select', listing)">
-          <div class="relative h-20 w-28 shrink-0 overflow-hidden rounded-xl">
-            <img
-              v-if="getListingImage(listing)"
-              :src="getListingImage(listing)"
-              :alt="listing.title"
-              loading="lazy"
-              class="h-full w-full object-cover" />
-            <div
-              v-else
-              class="flex h-full w-full items-center justify-center"
-              :class="listing.category === 'employment'
-                ? 'bg-gradient-to-br from-blue-50 via-blue-100 to-slate-100 text-blue-700'
-                : 'bg-gradient-to-br from-emerald-50 via-emerald-100 to-lime-50 text-emerald-700'">
-              <Briefcase v-if="listing.category === 'employment'" class="h-7 w-7" />
-              <Home v-else class="h-7 w-7" />
-            </div>
-          </div>
-
-          <div class="min-w-0 flex-1">
-            <h4 class="line-clamp-2 pb-1 text-sm font-semibold leading-snug">{{ listing.title }}</h4>
-            <p class="line-clamp-1 text-xs font-medium" :class="listing.category === 'employment' ? 'text-blue-700' : 'text-emerald-700'">
-              {{ getPrimaryMeta(listing) }}
-            </p>
-            <p v-if="getSecondaryMeta(listing)" class="mt-1 line-clamp-1 text-xs text-gray-500">
-              {{ getSecondaryMeta(listing) }}
-            </p>
-            <p class="mt-1 line-clamp-2 text-xs leading-relaxed text-gray-600">{{ listing.description }}</p>
-          </div>
-        </button>
+          :listing="listing"
+          @select="selectListing" />
 
         <button
           v-if="group.listings.length > getVisibleCount(group.place)"

@@ -91,6 +91,8 @@ export function useListings() {
   return {
     jobPostings,
     rentalListings,
+    allJobPostings,
+    allRentalListings,
     listings,
     listingsLoading,
     listingsError,

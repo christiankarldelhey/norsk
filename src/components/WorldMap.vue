@@ -4,7 +4,7 @@ import { LMap, LTileLayer } from '@vue-leaflet/vue-leaflet';
 import 'leaflet.markercluster';
 import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import Spinner from './Spinner.vue';
-import type { NorskListing } from '@/types/norsk';
+import type { bbox, center, NorskListing } from '@/types/norsk';
 import { useMap } from '../composables/useMap';
 import { useListings } from '../composables/useListings';
 import { useMobile } from '../composables/useMobile';
@@ -161,6 +161,30 @@ const moveMapCenter = () => {
   mapStore.setZoom(map.getZoom());
 };
 
+const applyFlyToTarget = (target: { center: center; zoom?: number; bbox?: bbox }) => {
+  const map = mapRef.value?.leafletObject;
+  if (!map || !target) return;
+
+  if (target.bbox) {
+    map.fitBounds(L.latLngBounds(
+      [target.bbox[1], target.bbox[0]],
+      [target.bbox[3], target.bbox[2]]
+    ), { padding: [32, 32], maxZoom: 13 });
+    const currentCenter = map.getCenter();
+    mapStore.setZoom(map.getZoom());
+    mapStore.setCenter([currentCenter.lat, currentCenter.lng]);
+  } else {
+    map.flyTo(target.center, target.zoom ?? 10, {
+      animate: true,
+      duration: 1.6,
+      easeLinearity: 0.1,
+    });
+    mapStore.setZoom(target.zoom ?? 10);
+    mapStore.setCenter(target.center);
+  }
+  mapStore.clearFlyToTarget();
+};
+
 const onMapReady = () => {
   const map = mapRef.value?.leafletObject;
   if (!map) return;
@@ -170,6 +194,7 @@ const onMapReady = () => {
     map.removeControl(map.zoomControl);
   }
   renderListings();
+  if (mapStore.flyToTarget) applyFlyToTarget(mapStore.flyToTarget);
 };
 
 const openListingDetails = (listing: NorskListing) => {
@@ -209,24 +234,8 @@ watch(
 watch(
   () => mapStore.flyToTarget,
   (target) => {
-    if (!target || !mapRef.value?.leafletObject) return;
-
-    const map = mapRef.value.leafletObject;
-    if (target.bbox) {
-      map.fitBounds(L.latLngBounds(
-        [target.bbox[1], target.bbox[0]],
-        [target.bbox[3], target.bbox[2]]
-      ));
-    } else {
-      map.flyTo(target.center, target.zoom ?? 10, {
-        animate: true,
-        duration: 1.6,
-        easeLinearity: 0.1,
-      });
-    }
-    mapStore.setZoom(target.zoom ?? 10);
-    mapStore.setCenter(target.center);
-    mapStore.clearFlyToTarget();
+    if (!target) return;
+    applyFlyToTarget(target);
   }
 );
 
