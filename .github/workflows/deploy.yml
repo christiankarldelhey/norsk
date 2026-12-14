@@ -34,6 +34,9 @@ jobs:
         uses: actions/configure-pages@v5
 
       - name: Build static site
+        env:
+          VITE_CARTO_API_KEY: ${{ secrets.VITE_CARTO_API_KEY }}
+          VITE_GEOAPIFY_API_KEY: ${{ secrets.VITE_GEOAPIFY_API_KEY }}
         run: npm run build -- --base=/norsk/
 
       - name: Upload Pages artifact

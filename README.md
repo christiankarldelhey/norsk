@@ -15,6 +15,15 @@ npm run dev
 npm run build
 ```
 
+## Producción
+
+La app es completamente estática: no usa backend, base de datos ni servidor propio. GitHub Actions compila `dist/` y publica producción en GitHub Pages en cada push a `main`:
+
+- Producción: <https://christiankarldelhey.github.io/norsk/>
+- Workflow: `.github/workflows/deploy.yml`
+
+Las claves frontend de mapas/geocodificación se configuran como GitHub Actions secrets `VITE_CARTO_API_KEY` y `VITE_GEOAPIFY_API_KEY`. `GEMINI_API_KEY` solo se usa localmente para actualizar/traducir datos y no debe subirse como secreto del frontend.
+
 ## Datos
 
 Los datos reales importados están en:
