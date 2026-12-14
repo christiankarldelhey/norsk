@@ -1,0 +1,214 @@
+<script setup lang="ts">
+import { computed, shallowRef, watch } from 'vue';
+import { ArrowLeft, Briefcase, ExternalLink, Home, Languages, MapPin } from 'lucide-vue-next';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import type { NorskListing } from '@/types/norsk';
+import {
+  formatDate,
+  formatEmploymentTerm,
+  formatNok,
+  getJobCategoryLabel,
+  getListingPlace,
+  getRentalPriceLabel,
+  getSourceLabel,
+} from '@/utils/listings';
+
+const props = defineProps<{
+  listing: NorskListing;
+}>();
+
+const emit = defineEmits<{
+  back: [];
+}>();
+
+const job = computed(() => props.listing.category === 'employment' ? props.listing : null);
+const rental = computed(() => props.listing.category === 'rental' ? props.listing : null);
+const heroImage = computed(() => props.listing.imageUrl || rental.value?.images?.[0]);
+const showOriginal = shallowRef(false);
+
+watch(() => props.listing.id, () => {
+  showOriginal.value = false;
+});
+
+const hasTranslation = computed(() => Boolean(
+  props.listing.originalTitle &&
+  props.listing.originalDescription &&
+  props.listing.originalLanguage !== 'es'
+));
+const displayTitle = computed(() => showOriginal.value && props.listing.originalTitle ? props.listing.originalTitle : props.listing.title);
+const displayDescription = computed(() => showOriginal.value && props.listing.originalDescription ? props.listing.originalDescription : props.listing.description);
+const displayOccupation = computed(() => {
+  if (!job.value) return '';
+  return showOriginal.value && job.value.originalOccupation ? job.value.originalOccupation : job.value.occupation;
+});
+const originalLanguageLabel = computed(() => {
+  const labels: Record<string, string> = {
+    no: 'noruego',
+    nn: 'noruego',
+    nb: 'noruego',
+    en: 'inglés',
+    es: 'español',
+    sv: 'sueco',
+    da: 'danés',
+    se: 'sami',
+  };
+  return labels[props.listing.originalLanguage || ''] || 'original';
+});
+const translationToggleLabel = computed(() => {
+  return showOriginal.value ? 'Ver en español' : `Ver en ${originalLanguageLabel.value}`;
+});
+
+const categoryLabel = computed(() => props.listing.category === 'employment' ? 'Empleo' : 'Alquiler');
+const locationLabel = computed(() => {
+  const place = getListingPlace(props.listing);
+  const precision = props.listing.location.precision === 'exact' ? 'ubicación exacta' : 'ubicación aproximada';
+  return `${place} · ${precision}`;
+});
+
+const salaryLabel = computed(() => {
+  if (!job.value) return '';
+  if (job.value.salaryMinNokMonthly && job.value.salaryMaxNokMonthly) {
+    return `${formatNok(job.value.salaryMinNokMonthly)} – ${formatNok(job.value.salaryMaxNokMonthly)} / mes`;
+  }
+  if (job.value.salaryMinNokMonthly) return `Desde ${formatNok(job.value.salaryMinNokMonthly)} / mes`;
+  return job.value.salaryText || 'Salario no informado';
+});
+</script>
+
+<template>
+  <article class="min-h-full bg-white pb-8 text-primary">
+    <div class="border-b p-4">
+      <button type="button" class="mb-3 flex items-center gap-1 text-xs font-semibold text-accent" @click="emit('back')">
+        <ArrowLeft class="h-3.5 w-3.5" /> Volver a la lista
+      </button>
+
+      <div class="flex items-start gap-3">
+        <div
+          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white"
+          :class="listing.category === 'employment' ? 'bg-blue-600' : 'bg-emerald-600'">
+          <Briefcase v-if="listing.category === 'employment'" class="h-5 w-5" />
+          <Home v-else class="h-5 w-5" />
+        </div>
+        <div class="min-w-0">
+          <div class="mb-1 flex flex-wrap items-center gap-2">
+            <Badge :class="listing.category === 'employment' ? 'bg-blue-50 text-blue-700 hover:bg-blue-50' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-50'">
+              {{ categoryLabel }}
+            </Badge>
+            <Badge variant="outline" class="text-gray-600">{{ getSourceLabel(listing.source) }}</Badge>
+            <button
+              v-if="hasTranslation"
+              type="button"
+              class="flex items-center gap-1 rounded-full bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-600 transition-colors hover:bg-gray-200"
+              @click="showOriginal = !showOriginal">
+              <Languages class="h-3 w-3" /> {{ translationToggleLabel }}
+            </button>
+          </div>
+          <h2 class="text-lg font-bold leading-tight">{{ displayTitle }}</h2>
+          <p class="mt-1 flex items-center gap-1 text-xs text-gray-500">
+            <MapPin class="h-3.5 w-3.5" /> {{ locationLabel }}
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="heroImage" class="p-4 pb-0">
+      <img :src="heroImage" :alt="displayTitle" class="h-48 w-full rounded-2xl object-cover" />
+    </div>
+
+    <div class="space-y-5 p-4">
+      <section>
+        <h3 class="mb-2 text-xs font-bold uppercase tracking-wide text-gray-500">Descripción</h3>
+        <p class="whitespace-pre-line text-sm leading-relaxed text-gray-700">{{ displayDescription }}</p>
+      </section>
+
+      <Separator />
+
+      <section v-if="job" class="grid grid-cols-2 gap-4">
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Empleador</h3>
+          <p class="mt-1 text-sm font-medium">{{ job.employer }}</p>
+        </div>
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Ocupación</h3>
+          <p class="mt-1 text-sm font-medium">{{ displayOccupation || 'No informada' }}</p>
+        </div>
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Jornada</h3>
+          <p class="mt-1 text-sm font-medium">{{ formatEmploymentTerm(job.employmentType) || 'No informada' }}</p>
+        </div>
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Contrato</h3>
+          <p class="mt-1 text-sm font-medium">{{ formatEmploymentTerm(job.contractType) || 'No informado' }}</p>
+        </div>
+        <div class="col-span-2">
+          <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Salario</h3>
+          <p class="mt-1 text-sm font-semibold text-blue-700">{{ salaryLabel }}</p>
+        </div>
+        <div v-if="job.jobCategories?.length" class="col-span-2">
+          <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Tipo de trabajo</h3>
+          <div class="mt-1 flex flex-wrap gap-1.5">
+            <Badge v-for="category in job.jobCategories" :key="category" class="bg-blue-50 text-blue-700 hover:bg-blue-50">
+              {{ getJobCategoryLabel(category) }}
+            </Badge>
+          </div>
+        </div>
+      </section>
+
+      <section v-if="rental" class="grid grid-cols-2 gap-4">
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Tipo</h3>
+          <p class="mt-1 text-sm font-medium">{{ rental.rentalType === 'temporary' ? 'Temporal' : 'Largo plazo' }}</p>
+        </div>
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Precio</h3>
+          <p class="mt-1 text-sm font-semibold text-emerald-700">{{ getRentalPriceLabel(rental) }}</p>
+        </div>
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Mensual estimado</h3>
+          <p class="mt-1 text-sm font-medium">{{ rental.estimatedMonthlyNok ? formatNok(rental.estimatedMonthlyNok) : 'No comparable' }}</p>
+        </div>
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Tamaño</h3>
+          <p class="mt-1 text-sm font-medium">{{ rental.sizeM2 ? `${rental.sizeM2} m²` : 'No informado' }}</p>
+        </div>
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Habitaciones</h3>
+          <p class="mt-1 text-sm font-medium">{{ rental.rooms ?? 'No informado' }}</p>
+        </div>
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Amueblado</h3>
+          <p class="mt-1 text-sm font-medium">{{ rental.furnished === undefined ? 'No informado' : rental.furnished ? 'Sí' : 'No' }}</p>
+        </div>
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Disponible desde</h3>
+          <p class="mt-1 text-sm font-medium">{{ formatDate(rental.availableFrom) }}</p>
+        </div>
+        <div v-if="rental.availableTo">
+          <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Disponible hasta</h3>
+          <p class="mt-1 text-sm font-medium">{{ formatDate(rental.availableTo) }}</p>
+        </div>
+      </section>
+
+      <Separator />
+
+      <section class="grid grid-cols-2 gap-4">
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Publicado</h3>
+          <p class="mt-1 text-sm font-medium">{{ formatDate(listing.publishedAt) }}</p>
+        </div>
+        <div v-if="job?.expiresAt">
+          <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Expira</h3>
+          <p class="mt-1 text-sm font-medium">{{ formatDate(job.expiresAt) }}</p>
+        </div>
+      </section>
+
+      <Button as-child class="w-full bg-accent text-white hover:bg-accent/90">
+        <a :href="listing.sourceUrl" target="_blank" rel="noopener noreferrer">
+          Ver anuncio original <ExternalLink class="ml-2 h-4 w-4" />
+        </a>
+      </Button>
+    </div>
+  </article>
+</template>

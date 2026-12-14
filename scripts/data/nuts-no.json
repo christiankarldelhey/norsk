@@ -1,0 +1,87 @@
+{
+  "NO081": {
+    "name": "Oslo",
+    "lat": 59.98177109,
+    "lon": 10.73928772
+  },
+  "NO083": {
+    "name": "Østfold",
+    "lat": 59.36082137,
+    "lon": 11.29936963
+  },
+  "NO084": {
+    "name": "Akershus",
+    "lat": 60.0367852,
+    "lon": 11.16442483
+  },
+  "NO085": {
+    "name": "Buskerud",
+    "lat": 60.41041652,
+    "lon": 9.02019
+  },
+  "NO092": {
+    "name": "Agder",
+    "lat": 58.70251604,
+    "lon": 7.61827578
+  },
+  "NO093": {
+    "name": "Vestfold",
+    "lat": 59.3232488,
+    "lon": 10.11427922
+  },
+  "NO094": {
+    "name": "Telemark",
+    "lat": 59.51972035,
+    "lon": 8.51745415
+  },
+  "NO0A1": {
+    "name": "Rogaland",
+    "lat": 58.58636765,
+    "lon": 6.218346
+  },
+  "NO0A2": {
+    "name": "Vestland",
+    "lat": 60.96606912,
+    "lon": 6.54395345
+  },
+  "NO0A3": {
+    "name": "Møre og Romsdal",
+    "lat": 62.55917358,
+    "lon": 8.3746045
+  },
+  "NO0B1": {
+    "name": "Jan Mayen",
+    "lat": 71.06189814,
+    "lon": -8.21592537
+  },
+  "NO0B2": {
+    "name": "Svalbard",
+    "lat": 78.83024308,
+    "lon": 13.36098388
+  },
+  "NO020": {
+    "name": "Innlandet",
+    "lat": 61.44503217,
+    "lon": 10.426028
+  },
+  "NO060": {
+    "name": "Trøndelag/Trööndelage",
+    "lat": 63.14951923,
+    "lon": 11.24119275
+  },
+  "NO071": {
+    "name": "Nordland/Nordlánnda",
+    "lat": 66.69437323,
+    "lon": 14.78252972
+  },
+  "NO072": {
+    "name": "Troms/Romsa/Tromssa",
+    "lat": 68.93188653,
+    "lon": 19.6726445
+  },
+  "NO073": {
+    "name": "Finnmark/Finnmárku/Finmarkku",
+    "lat": 69.55909572,
+    "lon": 23.65914825
+  }
+}
