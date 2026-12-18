@@ -376,7 +376,7 @@ async function processBatch(batch, depth = 0) {
       const reason = error.status ? `HTTP ${error.status}` : (error.message || 'error').split('\n')[0].slice(0, 120);
       console.log(`[translate] retry batch (${batch.length} items, depth ${depth}, attempt ${attempt + 1}): ${reason}`);
       if (error.status && ![408, 425, 429, 500, 502, 503, 504].includes(error.status)) break;
-      if (isTimeout && batch.length > 1) break;
+      if ((isTimeout || /finish=MAX_TOKENS/.test(error?.message || '')) && batch.length > 1) break;
       const retryDelayMs = Number.isFinite(error.retryDelayMs) ? error.retryDelayMs : 0;
       await sleep(Math.max(2000 * (attempt + 1), retryDelayMs) + Math.random() * 1500);
     }
