@@ -232,7 +232,7 @@ For every input item:
 4. Preserve paragraph breaks, line breaks and bullet structure as much as possible.
 5. Keep numbers, dates, prices, URLs, email addresses, phone numbers, company names, place names and proper nouns unchanged unless they have a standard Spanish form.
 6. If the source is already Spanish, return the original text.
-7. The Spanish output must be entirely Spanish. If the input contains embedded Norwegian, English or other non-Spanish sections, translate those sections too; never leave source-language prose unchanged. You may consolidate sections that are exact duplicates in different source languages, but do not omit unique information.
+7. The Spanish output must be entirely Spanish. If the input contains embedded Norwegian, English or other non-Spanish sections, translate those sections too; never leave source-language prose unchanged. Translate slogans and marketing taglines into Spanish as well; preserve only brand names and formal proper nouns. You may consolidate sections that are exact duplicates in different source languages, but do not omit unique information.
 8. For employment postings only, choose up to two jobCategories that describe the actual role. Use only these IDs: ${JOB_CATEGORIES.join(', ')}. If uncertain, use otro. Do not classify by the employer's general industry when the actual role is different. For rental listings, omit jobCategories.
 
 Return results in the same order and with the same ids as the input.`;
