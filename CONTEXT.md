@@ -52,6 +52,10 @@ _Avoid_: translated copy, localized listing
 The normalized geographic identity of a Listing, including coordinates and, when known, city, municipality, region, and location precision.
 _Avoid_: place, address, map point
 
+**Listing Zone**:
+A curated geographic area used to filter and compare Listings. A Listing Zone is derived from a Listing's Location and represents a practical labor-and-housing area rather than a strict administrative boundary; for example, Oslo is grouped with surrounding commuter areas while Lofoten is treated as a distinct area.
+_Avoid_: province filter, city filter, administrative region
+
 **Exact Location**:
 A Location whose coordinates identify the advertised place closely enough to compare it with nearby opportunities.
 _Avoid_: precise coordinates, verified point

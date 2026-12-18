@@ -1,0 +1,237 @@
+<script setup lang="ts">
+import { computed, useId } from 'vue';
+import { Check, ChevronDown } from 'lucide-vue-next';
+import type { ListingCategory, NorskListing } from '@/types/norsk';
+import {
+  LISTING_SOURCE_OPTIONS,
+  LISTING_ZONE_OPTIONS,
+  PUBLICATION_WINDOW_OPTIONS,
+  formatDate,
+  getListingZoneId,
+  getPublicationAgeDays,
+  matchesListingSourceSelection,
+  matchesListingZoneSelection,
+  matchesPublicationWindow,
+} from '@/utils/listings';
+import { useListings } from '../composables/useListings';
+
+const props = defineProps<{
+  category: ListingCategory;
+}>();
+
+const publicationWindowGroupName = `publication-window-${useId()}`;
+
+const {
+  allJobPostings,
+  allRentalListings,
+  selectedJobCategories,
+  maxMonthlyRent,
+  selectedListingZones,
+  selectedListingSources,
+  maxPublicationAgeDays,
+  toggleListingZone,
+  clearListingZones,
+  isListingSourceSelected,
+  toggleListingSource,
+  clearListingSources,
+  setMaxPublicationAgeDays,
+  clearPublicationWindow,
+} = useListings();
+
+const categoryListings = computed<NorskListing[]>(() => {
+  return props.category === 'employment' ? allJobPostings.value : allRentalListings.value;
+});
+
+const matchesCategorySpecificFilter = (listing: NorskListing): boolean => {
+  if (listing.category === 'employment') {
+    return !selectedJobCategories.value.length
+      || Boolean(listing.jobCategories?.some((category) => selectedJobCategories.value.includes(category)));
+  }
+  return maxMonthlyRent.value === null
+    || (typeof listing.estimatedMonthlyNok === 'number' && listing.estimatedMonthlyNok <= maxMonthlyRent.value);
+};
+
+const matchesZoneCountScope = (listing: NorskListing): boolean => {
+  return matchesListingSourceSelection(listing, selectedListingSources.value)
+    && matchesPublicationWindow(listing.publishedAt, maxPublicationAgeDays.value)
+    && matchesCategorySpecificFilter(listing);
+};
+
+const matchesSourceCountScope = (listing: NorskListing): boolean => {
+  return matchesListingZoneSelection(listing, selectedListingZones.value)
+    && matchesPublicationWindow(listing.publishedAt, maxPublicationAgeDays.value)
+    && matchesCategorySpecificFilter(listing);
+};
+
+const zoneOptions = computed(() => {
+  const counts = new Map(LISTING_ZONE_OPTIONS.map((option) => [option.id, 0]));
+  for (const listing of categoryListings.value) {
+    if (!matchesZoneCountScope(listing)) continue;
+    const zone = getListingZoneId(listing);
+    counts.set(zone, (counts.get(zone) || 0) + 1);
+  }
+  return LISTING_ZONE_OPTIONS.map((option) => ({
+    ...option,
+    count: counts.get(option.id) || 0,
+  }));
+});
+
+const sourceOptions = computed(() => {
+  return LISTING_SOURCE_OPTIONS.map((option) => ({
+    ...option,
+    count: categoryListings.value.filter((listing) => listing.source === option.id && matchesSourceCountScope(listing)).length,
+  }));
+});
+
+const latestPublishedAt = computed(() => {
+  return categoryListings.value.reduce((latest, listing) => {
+    return (listing.publishedAt || '') > latest ? listing.publishedAt || '' : latest;
+  }, '');
+});
+
+const latestPublicationAgeDays = computed(() => {
+  return latestPublishedAt.value ? getPublicationAgeDays(latestPublishedAt.value) : null;
+});
+
+const latestPublicationAgeLabel = computed(() => {
+  const age = latestPublicationAgeDays.value;
+  if (age === null) return 'sin datos';
+  if (age <= 0) return 'hoy';
+  if (age === 1) return 'ayer';
+  return `hace ${age} días`;
+});
+
+const latestPublicationClass = computed(() => {
+  const age = latestPublicationAgeDays.value;
+  if (age === null) return 'bg-gray-100 text-gray-500 ring-gray-200';
+  if (age <= 1) return 'bg-emerald-50 text-emerald-700 ring-emerald-100';
+  if (age <= 3) return 'bg-amber-50 text-amber-700 ring-amber-100';
+  return 'bg-rose-50 text-rose-700 ring-rose-100';
+});
+
+const publicationButtonClass = (days: number | null): string => {
+  const active = maxPublicationAgeDays.value === days;
+  return active
+    ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
+    : 'border-gray-200 bg-white text-gray-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900';
+};
+
+const sourceButtonClass = (active: boolean): string => {
+  return active
+    ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
+    : 'border-gray-200 bg-white text-gray-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900';
+};
+</script>
+
+<template>
+  <div class="mb-3 space-y-3 border-b border-gray-100 pb-3">
+    <section>
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-sm font-semibold">Fecha de publicación</h3>
+        <button
+          v-if="maxPublicationAgeDays !== null"
+          type="button"
+          class="cursor-pointer text-xs font-semibold text-gray-500 transition-colors hover:text-slate-900"
+          @click="clearPublicationWindow">
+          Limpiar
+        </button>
+      </div>
+
+      <div
+        class="mt-2 flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        role="radiogroup"
+        aria-label="Filtrar por fecha de publicación">
+        <label
+          v-for="option in PUBLICATION_WINDOW_OPTIONS"
+          :key="option.label"
+          :title="option.activeLabel"
+          class="shrink-0 cursor-pointer snap-start rounded-full border px-3 py-1.5 text-xs font-semibold transition-all has-focus-visible:ring-2 has-focus-visible:ring-slate-400"
+          :class="publicationButtonClass(option.days)">
+          <input
+            type="radio"
+            class="sr-only"
+            :name="publicationWindowGroupName"
+            :checked="maxPublicationAgeDays === option.days"
+            @change="setMaxPublicationAgeDays(option.days)" />
+          {{ option.label }}
+        </label>
+      </div>
+
+      <p class="mt-1.5">
+        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1" :class="latestPublicationClass">
+          Última publicación: {{ latestPublicationAgeLabel }}<template v-if="latestPublishedAt"> · {{ formatDate(latestPublishedAt) }}</template>
+        </span>
+      </p>
+    </section>
+
+    <details class="group">
+      <summary class="flex cursor-pointer list-none items-center justify-between rounded-xl px-1 py-1 text-sm font-semibold transition-colors hover:bg-secondary [&::-webkit-details-marker]:hidden">
+        <span class="flex items-center gap-2">
+          Zona
+          <span v-if="selectedListingZones.length" class="rounded-full bg-slate-700 px-2 py-0.5 text-xs font-bold text-white">
+            {{ selectedListingZones.length }}
+          </span>
+        </span>
+        <ChevronDown class="h-4 w-4 text-gray-500 transition-transform group-open:rotate-180" />
+      </summary>
+
+      <div class="mt-2 rounded-xl border bg-gray-50 p-2">
+        <div class="flex items-center justify-between px-2 pb-1">
+          <p class="text-xs text-gray-500">Puedes elegir varias zonas.</p>
+          <button
+            v-if="selectedListingZones.length"
+            type="button"
+            class="cursor-pointer text-xs font-semibold text-gray-500 transition-colors hover:text-slate-900"
+            @click="clearListingZones">
+            Limpiar
+          </button>
+        </div>
+        <label
+          v-for="option in zoneOptions"
+          :key="option.id"
+          class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-white">
+          <input
+            type="checkbox"
+            class="h-4 w-4 rounded border-gray-300 accent-slate-700"
+            :checked="selectedListingZones.includes(option.id)"
+            @change="toggleListingZone(option.id)" />
+          <span class="min-w-0 flex-1 truncate">{{ option.label }}</span>
+          <span class="text-xs text-gray-500">{{ option.count }}</span>
+        </label>
+        <p class="px-2 pt-1 text-[11px] leading-relaxed text-gray-500">
+          Zonas aproximadas alrededor de centros urbanos; Lofoten se reconoce por sus municipios.
+        </p>
+      </div>
+    </details>
+
+    <section>
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-sm font-semibold">Fuente</h3>
+        <button
+          v-if="selectedListingSources.length"
+          type="button"
+          class="cursor-pointer text-xs font-semibold text-gray-500 transition-colors hover:text-slate-900"
+          @click="clearListingSources">
+          Limpiar
+        </button>
+      </div>
+      <div class="mt-2 grid grid-cols-2 gap-2">
+        <button
+          v-for="option in sourceOptions"
+          :key="option.id"
+          type="button"
+          :aria-pressed="isListingSourceSelected(option.id)"
+          class="flex min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+          :class="sourceButtonClass(isListingSourceSelected(option.id))"
+          @click="toggleListingSource(option.id)">
+          <Check v-if="isListingSourceSelected(option.id)" class="h-3.5 w-3.5 shrink-0" />
+          <span class="truncate">{{ option.label }}</span>
+          <span class="opacity-70">{{ option.count }}</span>
+        </button>
+      </div>
+      <p v-if="category === 'rental'" class="mt-1 text-[11px] text-gray-500">
+        Los alquileres actuales provienen de FINN.no.
+      </p>
+    </section>
+  </div>
+</template>

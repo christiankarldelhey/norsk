@@ -1,4 +1,4 @@
-import type { JobPosting, ListingTranslations, MapViewportBounds, NorskListing, RentalListing } from '@/types/norsk';
+import type { JobPosting, ListingSource, ListingTranslations, ListingZoneId, MapViewportBounds, NorskListing, RentalListing } from '@/types/norsk';
 
 const validSources = new Set(['eures', 'finn', 'airbnb', 'other']);
 
@@ -29,6 +29,120 @@ export const JOB_CATEGORY_LABELS: Record<string, string> = {
 
 export const getJobCategoryLabel = (category: string): string => {
   return JOB_CATEGORY_LABELS[category] || category.replace(/_/g, ' ');
+};
+
+export const LISTING_ZONE_OPTIONS: Array<{ id: ListingZoneId; label: string }> = [
+  { id: 'oslo_area', label: 'Oslo y alrededores' },
+  { id: 'bergen_area', label: 'Bergen y alrededores' },
+  { id: 'stavanger_area', label: 'Stavanger y alrededores' },
+  { id: 'trondheim_area', label: 'Trondheim y alrededores' },
+  { id: 'kristiansand_area', label: 'Kristiansand y alrededores' },
+  { id: 'lofoten', label: 'Lofoten' },
+  { id: 'tromso_area', label: 'Tromsø y alrededores' },
+  { id: 'other', label: 'Resto de Noruega' },
+];
+
+export const LISTING_SOURCE_OPTIONS: Array<{ id: ListingSource; label: string }> = [
+  { id: 'eures', label: 'EURES' },
+  { id: 'finn', label: 'FINN.no' },
+];
+
+const lofotenMunicipalities = new Set(['vågan', 'vestvågøy', 'flakstad', 'moskenes', 'røst', 'værøy']);
+const lofotenPlaces = new Set([
+  'svolvær',
+  'kabelvåg',
+  'henningsvær',
+  'leknes',
+  'stamsund',
+  'ballstad',
+  'ramberg',
+  'reine',
+  'sørvågen',
+  'å',
+]);
+
+const metroZoneDefinitions: Array<{ id: ListingZoneId; center: [number, number]; radiusKm: number }> = [
+  { id: 'oslo_area', center: [59.9139, 10.7522], radiusKm: 60 },
+  { id: 'bergen_area', center: [60.3929, 5.3221], radiusKm: 50 },
+  { id: 'stavanger_area', center: [58.9699, 5.7331], radiusKm: 40 },
+  { id: 'trondheim_area', center: [63.4305, 10.3951], radiusKm: 40 },
+  { id: 'kristiansand_area', center: [58.1467, 7.9956], radiusKm: 32 },
+  { id: 'tromso_area', center: [69.6492, 18.9553], radiusKm: 55 },
+];
+
+const normalizePlaceName = (value?: string): string => {
+  return value?.trim().toLowerCase() || '';
+};
+
+const distanceKm = (from: [number, number], to: [number, number]): number => {
+  const earthRadiusKm = 6371;
+  const deltaLatitude = (to[0] - from[0]) * Math.PI / 180;
+  const deltaLongitude = (to[1] - from[1]) * Math.PI / 180;
+  const fromLatitude = from[0] * Math.PI / 180;
+  const toLatitude = to[0] * Math.PI / 180;
+  const haversine = Math.sin(deltaLatitude / 2) ** 2
+    + Math.cos(fromLatitude) * Math.cos(toLatitude) * Math.sin(deltaLongitude / 2) ** 2;
+  return 2 * earthRadiusKm * Math.asin(Math.sqrt(haversine));
+};
+
+export const getListingZoneId = (listing: NorskListing): ListingZoneId => {
+  const region = normalizePlaceName(listing.location.region);
+  const municipality = normalizePlaceName(listing.location.municipality);
+  const city = normalizePlaceName(listing.location.city);
+
+  if (region === 'nordland' && (lofotenMunicipalities.has(municipality) || lofotenPlaces.has(city))) return 'lofoten';
+
+  const position: [number, number] = [listing.location.latitude, listing.location.longitude];
+  const metroZone = metroZoneDefinitions.find((zone) => distanceKm(zone.center, position) <= zone.radiusKm);
+  return metroZone?.id || 'other';
+};
+
+export const matchesListingZoneSelection = (listing: NorskListing, selectedZones: ListingZoneId[]): boolean => {
+  return !selectedZones.length || selectedZones.includes(getListingZoneId(listing));
+};
+
+export const matchesListingSourceSelection = (listing: NorskListing, selectedSources: ListingSource[]): boolean => {
+  return !selectedSources.length || selectedSources.includes(listing.source);
+};
+
+export const PUBLICATION_WINDOW_OPTIONS: Array<{ days: number | null; label: string; activeLabel: string }> = [
+  { days: null, label: 'Todas', activeLabel: 'Todas las fechas' },
+  { days: 0, label: 'Hoy', activeLabel: 'Publicadas hoy' },
+  { days: 2, label: '3 días', activeLabel: 'Últimos 3 días' },
+  { days: 6, label: '7 días', activeLabel: 'Últimos 7 días' },
+  { days: 13, label: '14 días', activeLabel: 'Últimos 14 días' },
+  { days: 29, label: '30 días', activeLabel: 'Últimos 30 días' },
+];
+
+const dayMs = 24 * 60 * 60 * 1000;
+
+const parsePublicationDate = (value: string): Date | null => {
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (dateOnly) {
+    const year = Number(dateOnly[1]);
+    const month = Number(dateOnly[2]);
+    const day = Number(dateOnly[3]);
+    const parsed = new Date(year, month - 1, day);
+    if (parsed.getFullYear() !== year || parsed.getMonth() !== month - 1 || parsed.getDate() !== day) return null;
+    return parsed;
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+};
+
+export const getPublicationAgeDays = (publishedAt: string, now = new Date()): number | null => {
+  const published = parsePublicationDate(publishedAt);
+  if (!published) return null;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.floor((today.getTime() - published.getTime()) / dayMs);
+};
+
+export const matchesPublicationWindow = (publishedAt: string | undefined, maxAgeDays: number | null, now = new Date()): boolean => {
+  if (maxAgeDays === null) return true;
+  if (!publishedAt) return false;
+  const age = getPublicationAgeDays(publishedAt, now);
+  return age !== null && age <= maxAgeDays;
 };
 
 const hashText = (value: string, seed = 0): string => {
@@ -100,6 +214,7 @@ const hasBaseFields = (value: unknown): value is NorskListing => {
     typeof listing.title === 'string' &&
     typeof listing.description === 'string' &&
     typeof listing.sourceUrl === 'string' &&
+    typeof listing.publishedAt === 'string' && listing.publishedAt.length > 0 &&
     validSources.has(listing.source) &&
     hasValidLocation(listing)
   );
@@ -144,7 +259,10 @@ export const formatNok = (amount?: number): string => {
 
 export const formatDate = (date?: string): string => {
   if (!date) return 'No informado';
-  const parsed = new Date(date);
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  const parsed = dateOnly
+    ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
+    : new Date(date);
   if (Number.isNaN(parsed.getTime())) return date;
   return new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }).format(parsed);
 };

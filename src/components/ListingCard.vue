@@ -2,6 +2,7 @@
 import { Briefcase, Home, MapPin } from 'lucide-vue-next';
 import type { NorskListing } from '@/types/norsk';
 import {
+  formatDate,
   getEmploymentSummary,
   getListingPlace,
   getRentalPriceLabel,
@@ -60,7 +61,9 @@ const getListingImage = (listing: NorskListing): string | undefined => {
 
     <div class="min-w-0 flex-1">
       <p v-if="props.showPlace" class="mb-1 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
-        <MapPin class="h-3 w-3" /> {{ getListingPlace(props.listing) }}
+        <MapPin class="h-3 w-3 shrink-0" />
+        <span class="min-w-0 truncate">{{ getListingPlace(props.listing) }}</span>
+        <span v-if="props.listing.publishedAt" title="Fecha de publicación" class="shrink-0 text-gray-400">· {{ formatDate(props.listing.publishedAt) }}</span>
       </p>
       <h4 class="line-clamp-2 pb-1 text-sm font-semibold leading-snug">{{ props.listing.title }}</h4>
       <p class="line-clamp-1 text-xs font-medium" :class="props.listing.category === 'employment' ? 'text-blue-700' : 'text-emerald-700'">

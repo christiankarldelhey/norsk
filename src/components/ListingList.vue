@@ -84,9 +84,10 @@ watch(() => props.listings.length, async (length) => {
   restoreScrollPosition();
 });
 
-const emptyLabel = computed(() => props.category === 'employment'
-  ? 'No hay empleos en la zona visible del mapa que coincidan con los filtros seleccionados.'
-  : 'No hay alquileres en la zona visible del mapa que coincidan con el precio máximo seleccionado.');
+const emptyLabel = computed(() => {
+  const label = props.category === 'employment' ? 'empleos' : 'alquileres';
+  return `No hay ${label} en la zona visible del mapa que coincidan con los filtros seleccionados.`;
+});
 
 const showMore = () => {
   listState.setVisibleCount(props.category, visibleCount.value + visibleCountStep);

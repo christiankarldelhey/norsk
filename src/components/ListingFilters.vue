@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue';
 import { ChevronDown, X } from 'lucide-vue-next';
 import type { ListingCategory } from '@/types/norsk';
+import ListingGlobalFilters from './ListingGlobalFilters.vue';
 import { useListings } from '../composables/useListings';
 import { useListingListState } from '../composables/useListingListState';
 
@@ -12,6 +13,9 @@ const props = defineProps<{
 const {
   selectedJobCategories,
   maxMonthlyRent,
+  selectedListingZones,
+  selectedListingSources,
+  maxPublicationAgeDays,
   availableJobCategories,
   toggleJobCategory,
   clearJobCategories,
@@ -51,8 +55,14 @@ const hasActiveFilter = computed(() => {
   return props.category === 'employment' ? selectedJobCategories.value.length > 0 : maxMonthlyRent.value !== null;
 });
 
-const hasOtherCategoryFilter = computed(() => {
-  return props.category === 'employment' ? maxMonthlyRent.value !== null : selectedJobCategories.value.length > 0;
+const hasSharedFilter = computed(() => {
+  return selectedListingZones.value.length > 0 || selectedListingSources.value.length > 0 || maxPublicationAgeDays.value !== null;
+});
+
+const hasAnyFilter = computed(() => hasActiveFilter.value || hasSharedFilter.value);
+
+const currentFilterLabel = computed(() => {
+  return props.category === 'employment' ? 'tipo de trabajo' : 'precio máximo';
 });
 
 const clearCurrentFilter = () => {
@@ -63,6 +73,8 @@ const clearCurrentFilter = () => {
 
 <template>
   <div class="border-b bg-white p-3 text-primary">
+    <ListingGlobalFilters :category="category" />
+
     <div v-if="category === 'employment'">
       <details class="group" :open="listState.isFiltersOpen(category)" @toggle="handleFiltersToggle">
         <summary class="flex cursor-pointer list-none items-center justify-between rounded-xl px-1 py-1 text-sm font-semibold transition-colors hover:bg-secondary [&::-webkit-details-marker]:hidden">
@@ -113,16 +125,15 @@ const clearCurrentFilter = () => {
       <p class="mt-1 text-xs text-gray-500">Se ocultan los alquileres por encima de ese máximo.</p>
     </div>
 
-    <div v-if="hasActiveFilter || hasOtherCategoryFilter" class="mt-2 flex flex-wrap gap-2">
+    <div v-if="hasAnyFilter" class="mt-2 flex flex-wrap gap-2">
       <button
         v-if="hasActiveFilter"
         type="button"
         class="flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600 transition-colors hover:bg-gray-200"
         @click="clearCurrentFilter">
-        <X class="h-3 w-3" /> Limpiar filtro
+        <X class="h-3 w-3" /> Limpiar {{ currentFilterLabel }}
       </button>
       <button
-        v-if="hasOtherCategoryFilter"
         type="button"
         class="flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-100"
         @click="clearListingFilters">

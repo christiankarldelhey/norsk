@@ -1,5 +1,14 @@
 export type ListingCategory = 'employment' | 'rental';
 export type ListingSource = 'eures' | 'finn' | 'airbnb' | 'other';
+export type ListingZoneId =
+  | 'oslo_area'
+  | 'bergen_area'
+  | 'stavanger_area'
+  | 'trondheim_area'
+  | 'kristiansand_area'
+  | 'lofoten'
+  | 'tromso_area'
+  | 'other';
 export type LocationPrecision = 'exact' | 'approximate';
 export type RentalType = 'temporary' | 'long_term';
 export type PricePeriod = 'night' | 'week' | 'month';
@@ -22,7 +31,7 @@ interface BaseListing {
   location: ListingLocation;
   source: ListingSource;
   sourceUrl: string;
-  publishedAt?: string;
+  publishedAt: string;
   imageUrl?: string;
   originalTitle?: string;
   originalDescription?: string;

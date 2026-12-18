@@ -2,11 +2,16 @@ import { computed, shallowRef } from 'vue';
 import jobPostingsUrl from '@/data/job-postings.json?url';
 import rentalListingsUrl from '@/data/rental-listings.json?url';
 import listingTranslationsUrl from '@/data/listing-translations.json?url';
-import type { JobPosting, ListingTranslations, NorskListing, RentalListing } from '@/types/norsk';
+import type { JobPosting, ListingSource, ListingTranslations, ListingZoneId, NorskListing, RentalListing } from '@/types/norsk';
 import {
   JOB_CATEGORY_LABELS,
+  LISTING_SOURCE_OPTIONS,
+  LISTING_ZONE_OPTIONS,
   applyListingTranslations,
   getJobCategoryLabel,
+  matchesListingSourceSelection,
+  matchesListingZoneSelection,
+  matchesPublicationWindow,
   normalizeJobPostings,
   normalizeRentalListings,
 } from '@/utils/listings';
@@ -17,6 +22,9 @@ const listingsLoading = shallowRef(true);
 const listingsError = shallowRef<string | null>(null);
 const selectedJobCategories = shallowRef<string[]>([]);
 const maxMonthlyRent = shallowRef<number | null>(null);
+const selectedListingZones = shallowRef<ListingZoneId[]>([]);
+const selectedListingSources = shallowRef<ListingSource[]>([]);
+const maxPublicationAgeDays = shallowRef<number | null>(null);
 
 const loadListings = async () => {
   try {
@@ -43,16 +51,26 @@ const loadListings = async () => {
 
 void loadListings();
 
+const matchesSharedListingFilters = (listing: NorskListing): boolean => {
+  if (!matchesListingZoneSelection(listing, selectedListingZones.value)) return false;
+  if (!matchesListingSourceSelection(listing, selectedListingSources.value)) return false;
+  return matchesPublicationWindow(listing.publishedAt, maxPublicationAgeDays.value);
+};
+
 const jobPostings = computed<JobPosting[]>(() => {
-  if (!selectedJobCategories.value.length) return allJobPostings.value;
-  return allJobPostings.value.filter((job) => job.jobCategories?.some((category) => selectedJobCategories.value.includes(category)));
+  return allJobPostings.value.filter((job) => {
+    if (!matchesSharedListingFilters(job)) return false;
+    if (!selectedJobCategories.value.length) return true;
+    return Boolean(job.jobCategories?.some((category) => selectedJobCategories.value.includes(category)));
+  });
 });
 
 const rentalListings = computed<RentalListing[]>(() => {
-  if (maxMonthlyRent.value === null) return allRentalListings.value;
-  return allRentalListings.value.filter((rental) => (
-    typeof rental.estimatedMonthlyNok === 'number' && rental.estimatedMonthlyNok <= maxMonthlyRent.value!
-  ));
+  return allRentalListings.value.filter((rental) => {
+    if (!matchesSharedListingFilters(rental)) return false;
+    if (maxMonthlyRent.value === null) return true;
+    return typeof rental.estimatedMonthlyNok === 'number' && rental.estimatedMonthlyNok <= maxMonthlyRent.value!;
+  });
 });
 
 const listings = computed<NorskListing[]>(() => [...jobPostings.value, ...rentalListings.value]);
@@ -60,6 +78,7 @@ const listings = computed<NorskListing[]>(() => [...jobPostings.value, ...rental
 const availableJobCategories = computed(() => {
   const counts = new Map<string, number>();
   for (const job of allJobPostings.value) {
+    if (!matchesSharedListingFilters(job)) continue;
     for (const category of job.jobCategories || []) counts.set(category, (counts.get(category) || 0) + 1);
   }
   return [...counts.entries()]
@@ -82,9 +101,54 @@ const setMaxMonthlyRent = (value: number | null) => {
   maxMonthlyRent.value = typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : null;
 };
 
+const toggleListingZone = (zone: ListingZoneId) => {
+  if (!LISTING_ZONE_OPTIONS.some((option) => option.id === zone)) return;
+  selectedListingZones.value = selectedListingZones.value.includes(zone)
+    ? selectedListingZones.value.filter((entry) => entry !== zone)
+    : [...selectedListingZones.value, zone];
+};
+
+const clearListingZones = () => {
+  selectedListingZones.value = [];
+};
+
+const isListingSourceSelected = (source: ListingSource): boolean => {
+  return !selectedListingSources.value.length || selectedListingSources.value.includes(source);
+};
+
+const toggleListingSource = (source: ListingSource) => {
+  if (!LISTING_SOURCE_OPTIONS.some((option) => option.id === source)) return;
+  const activeSources = selectedListingSources.value.length
+    ? selectedListingSources.value
+    : LISTING_SOURCE_OPTIONS.map((option) => option.id);
+
+  if (!activeSources.includes(source)) {
+    const nextSources = [...activeSources, source];
+    selectedListingSources.value = nextSources.length === LISTING_SOURCE_OPTIONS.length ? [] : nextSources;
+    return;
+  }
+
+  selectedListingSources.value = activeSources.filter((entry) => entry !== source);
+};
+
+const clearListingSources = () => {
+  selectedListingSources.value = [];
+};
+
+const setMaxPublicationAgeDays = (value: number | null) => {
+  maxPublicationAgeDays.value = value === null ? null : Math.max(0, Math.round(value));
+};
+
+const clearPublicationWindow = () => {
+  maxPublicationAgeDays.value = null;
+};
+
 const clearListingFilters = () => {
   selectedJobCategories.value = [];
   maxMonthlyRent.value = null;
+  selectedListingZones.value = [];
+  selectedListingSources.value = [];
+  maxPublicationAgeDays.value = null;
 };
 
 export function useListings() {
@@ -98,10 +162,20 @@ export function useListings() {
     listingsError,
     selectedJobCategories,
     maxMonthlyRent,
+    selectedListingZones,
+    selectedListingSources,
+    maxPublicationAgeDays,
     availableJobCategories,
     toggleJobCategory,
     clearJobCategories,
     setMaxMonthlyRent,
+    toggleListingZone,
+    clearListingZones,
+    isListingSourceSelected,
+    toggleListingSource,
+    clearListingSources,
+    setMaxPublicationAgeDays,
+    clearPublicationWindow,
     clearListingFilters,
   };
 }

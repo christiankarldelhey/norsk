@@ -70,6 +70,15 @@ const containsNonSpanishProse = (text) => {
       return classification.tokenCount >= 20 && ['en', 'no'].includes(classification.language);
     });
 };
+const isValidIsoDate = (value) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+};
 
 const errors = [];
 const all = [...jobs, ...rentals];
@@ -80,6 +89,7 @@ for (const item of all) {
   for (const field of ['id', 'title', 'description', 'sourceUrl', 'source', 'category']) {
     if (typeof item[field] !== 'string' || !item[field]) errors.push(`${item.id || 'unknown'}: missing ${field}`);
   }
+  if (!isValidIsoDate(item.publishedAt)) errors.push(`${item.id}: missing or invalid publishedAt`);
   if (!Number.isFinite(item.location?.latitude) || !Number.isFinite(item.location?.longitude)) errors.push(`${item.id}: invalid coordinates`);
   if (item.location?.country !== 'Norway') errors.push(`${item.id}: invalid country`);
   if (!['exact', 'approximate'].includes(item.location?.precision)) errors.push(`${item.id}: invalid precision`);
