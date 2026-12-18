@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
-import { ChevronDown } from 'lucide-vue-next';
+import { CalendarDays, ChevronDown, Heart, MapPin, Newspaper } from 'lucide-vue-next';
 import type { ListingCategory, ListingSource, NorskListing } from '@/types/norsk';
 import {
   LISTING_SOURCE_OPTIONS,
@@ -13,6 +13,7 @@ import {
   matchesListingZoneSelection,
   matchesPublicationWindow,
 } from '@/utils/listings';
+import { useFavorites } from '../composables/useFavorites';
 import { useListings } from '../composables/useListings';
 
 const props = defineProps<{
@@ -29,6 +30,7 @@ const {
   selectedListingZones,
   selectedListingSources,
   maxPublicationAgeDays,
+  showFavoritesOnly,
   toggleListingZone,
   clearListingZones,
   isListingSourceSelected,
@@ -36,7 +38,10 @@ const {
   clearListingSources,
   setMaxPublicationAgeDays,
   clearPublicationWindow,
+  setShowFavoritesOnly,
 } = useListings();
+
+const { isFavorite } = useFavorites();
 
 const categoryListings = computed<NorskListing[]>(() => {
   return props.category === 'employment' ? allJobPostings.value : allRentalListings.value;
@@ -51,16 +56,30 @@ const matchesCategorySpecificFilter = (listing: NorskListing): boolean => {
     || (typeof listing.estimatedMonthlyNok === 'number' && listing.estimatedMonthlyNok <= maxMonthlyRent.value);
 };
 
-const matchesZoneCountScope = (listing: NorskListing): boolean => {
+const matchesFavoriteSelection = (listing: NorskListing): boolean => {
+  return !showFavoritesOnly.value || isFavorite(listing.id);
+};
+
+const matchesSharedCountFilters = (listing: NorskListing): boolean => {
   return matchesListingSourceSelection(listing, selectedListingSources.value)
     && matchesPublicationWindow(listing.publishedAt, maxPublicationAgeDays.value)
     && matchesCategorySpecificFilter(listing);
 };
 
+const matchesZoneCountScope = (listing: NorskListing): boolean => {
+  return matchesSharedCountFilters(listing) && matchesFavoriteSelection(listing);
+};
+
 const matchesSourceCountScope = (listing: NorskListing): boolean => {
   return matchesListingZoneSelection(listing, selectedListingZones.value)
     && matchesPublicationWindow(listing.publishedAt, maxPublicationAgeDays.value)
-    && matchesCategorySpecificFilter(listing);
+    && matchesCategorySpecificFilter(listing)
+    && matchesFavoriteSelection(listing);
+};
+
+const matchesFavoriteCountScope = (listing: NorskListing): boolean => {
+  return matchesListingZoneSelection(listing, selectedListingZones.value)
+    && matchesSharedCountFilters(listing);
 };
 
 const zoneOptions = computed(() => {
@@ -82,6 +101,14 @@ const sourceOptions = computed(() => {
     count: categoryListings.value.filter((listing) => listing.source === option.id && matchesSourceCountScope(listing)).length,
   }));
 });
+
+const favoriteListingsCount = computed(() => {
+  return categoryListings.value.filter((listing) => isFavorite(listing.id) && matchesFavoriteCountScope(listing)).length;
+});
+
+const handleFavoritesOnlyChange = (event: Event) => {
+  setShowFavoritesOnly((event.target as HTMLInputElement).checked);
+};
 
 const latestPublishedAt = computed(() => {
   return categoryListings.value.reduce((latest, listing) => {
@@ -127,48 +154,99 @@ const isOnlyActiveSource = (source: ListingSource): boolean => {
 
 <template>
   <div class="mb-3 space-y-3 border-b border-gray-100 pb-3">
-    <section>
-      <div class="flex items-center justify-between gap-2">
-        <h3 class="text-sm font-semibold">Fecha de publicación</h3>
-        <button
-          v-if="maxPublicationAgeDays !== null"
-          type="button"
-          class="cursor-pointer text-xs font-semibold text-gray-500 transition-colors hover:text-slate-900"
-          @click="clearPublicationWindow">
-          Limpiar
-        </button>
-      </div>
-
-      <div
-        class="mt-2 flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        role="radiogroup"
-        aria-label="Filtrar por fecha de publicación">
-        <label
-          v-for="option in PUBLICATION_WINDOW_OPTIONS"
-          :key="option.label"
-          :title="option.activeLabel"
-          class="shrink-0 cursor-pointer snap-start rounded-full border px-3 py-1.5 text-xs font-semibold transition-all has-focus-visible:ring-2 has-focus-visible:ring-slate-400"
-          :class="publicationButtonClass(option.days)">
-          <input
-            type="radio"
-            class="sr-only"
-            :name="publicationWindowGroupName"
-            :checked="maxPublicationAgeDays === option.days"
-            @change="setMaxPublicationAgeDays(option.days)" />
-          {{ option.label }}
-        </label>
-      </div>
-
-      <p class="mt-1.5">
-        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1" :class="latestPublicationClass">
-          Última publicación: {{ latestPublicationAgeLabel }}<template v-if="latestPublishedAt"> · {{ formatDate(latestPublishedAt) }}</template>
+    <details class="group">
+      <summary class="flex cursor-pointer list-none items-center justify-between rounded-xl px-1 py-1 text-sm font-semibold transition-colors hover:bg-secondary [&::-webkit-details-marker]:hidden">
+        <span class="flex items-center gap-2">
+          <Heart
+            class="h-4 w-4"
+            :class="[
+              category === 'employment' ? 'text-blue-600' : 'text-emerald-600',
+              { 'fill-current': showFavoritesOnly },
+            ]" />
+          Solo favoritos
+          <span
+            class="rounded-full px-2 py-0.5 text-xs font-bold"
+            :class="showFavoritesOnly
+              ? (category === 'employment' ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700')
+              : 'bg-gray-100 text-gray-500'">
+            {{ favoriteListingsCount }}
+          </span>
         </span>
-      </p>
-    </section>
+        <ChevronDown class="h-4 w-4 text-gray-500 transition-transform group-open:rotate-180" />
+      </summary>
+
+      <div class="mt-2 rounded-xl border bg-gray-50 p-2">
+        <label class="flex cursor-pointer items-center gap-2 rounded-lg bg-white px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-gray-50">
+          <input
+            type="checkbox"
+            class="h-4 w-4 rounded border-gray-300"
+            :class="category === 'employment' ? 'accent-blue-600' : 'accent-emerald-600'"
+            :checked="showFavoritesOnly"
+            @change="handleFavoritesOnlyChange" />
+          <span class="min-w-0 flex-1">Mostrar solo favoritos</span>
+        </label>
+        <p class="px-2 pt-1 text-[11px] leading-relaxed text-gray-500">
+          Los favoritos también quedan marcados con un corazón en las listas.
+        </p>
+      </div>
+    </details>
 
     <details class="group">
       <summary class="flex cursor-pointer list-none items-center justify-between rounded-xl px-1 py-1 text-sm font-semibold transition-colors hover:bg-secondary [&::-webkit-details-marker]:hidden">
         <span class="flex items-center gap-2">
+          <CalendarDays class="h-4 w-4 text-gray-500" />
+          Fecha de publicación
+          <span v-if="maxPublicationAgeDays !== null" class="rounded-full bg-slate-700 px-2 py-0.5 text-xs font-bold text-white">
+            1
+          </span>
+        </span>
+        <ChevronDown class="h-4 w-4 text-gray-500 transition-transform group-open:rotate-180" />
+      </summary>
+
+      <div class="mt-2 rounded-xl border bg-gray-50 p-2">
+        <div class="flex items-center justify-between px-1 pb-2">
+          <p class="text-xs text-gray-500">Elige una ventana de publicación.</p>
+          <button
+            v-if="maxPublicationAgeDays !== null"
+            type="button"
+            class="cursor-pointer text-xs font-semibold text-gray-500 transition-colors hover:text-slate-900"
+            @click="clearPublicationWindow">
+            Limpiar
+          </button>
+        </div>
+
+        <div
+          class="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          role="radiogroup"
+          aria-label="Filtrar por fecha de publicación">
+          <label
+            v-for="option in PUBLICATION_WINDOW_OPTIONS"
+            :key="option.label"
+            :title="option.activeLabel"
+            class="shrink-0 cursor-pointer snap-start rounded-full border px-3 py-1.5 text-xs font-semibold transition-all has-focus-visible:ring-2 has-focus-visible:ring-slate-400"
+            :class="publicationButtonClass(option.days)">
+            <input
+              type="radio"
+              class="sr-only"
+              :name="publicationWindowGroupName"
+              :checked="maxPublicationAgeDays === option.days"
+              @change="setMaxPublicationAgeDays(option.days)" />
+            {{ option.label }}
+          </label>
+        </div>
+
+        <p class="mt-2 px-1">
+          <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1" :class="latestPublicationClass">
+            Última publicación: {{ latestPublicationAgeLabel }}<template v-if="latestPublishedAt"> · {{ formatDate(latestPublishedAt) }}</template>
+          </span>
+        </p>
+      </div>
+    </details>
+
+    <details class="group">
+      <summary class="flex cursor-pointer list-none items-center justify-between rounded-xl px-1 py-1 text-sm font-semibold transition-colors hover:bg-secondary [&::-webkit-details-marker]:hidden">
+        <span class="flex items-center gap-2">
+          <MapPin class="h-4 w-4 text-gray-500" />
           Zona
           <span v-if="selectedListingZones.length" class="rounded-full bg-slate-700 px-2 py-0.5 text-xs font-bold text-white">
             {{ selectedListingZones.length }}
@@ -206,9 +284,10 @@ const isOnlyActiveSource = (source: ListingSource): boolean => {
       </div>
     </details>
 
-    <details class="group" open>
+    <details class="group">
       <summary class="flex cursor-pointer list-none items-center justify-between rounded-xl px-1 py-1 text-sm font-semibold transition-colors hover:bg-secondary [&::-webkit-details-marker]:hidden">
         <span class="flex items-center gap-2">
+          <Newspaper class="h-4 w-4 text-gray-500" />
           Fuente
           <span v-if="selectedListingSources.length" class="rounded-full bg-slate-700 px-2 py-0.5 text-xs font-bold text-white">
             {{ selectedListingSources.length }}

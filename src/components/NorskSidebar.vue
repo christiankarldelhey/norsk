@@ -109,8 +109,8 @@ const openDetail = (listing: NorskListing) => {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        <div data-list-scroll-container class="h-screen flex-1 overflow-y-auto bg-background">
-          <div class="sticky top-0 z-10 flex cursor-default flex-row items-center justify-start gap-3 border-b bg-background p-4 text-primary shadow-sm">
+        <div class="flex h-screen flex-1 flex-col overflow-hidden bg-background">
+          <div class="flex shrink-0 cursor-default flex-row items-center justify-start gap-3 border-b bg-background p-4 text-primary shadow-sm">
             <div class="flex min-w-0 flex-row items-center gap-2">
               <template v-if="isSearchActive">
                 <div class="flex items-center rounded-full bg-slate-700 px-3 py-1.5 text-sm font-semibold text-white">
@@ -157,20 +157,22 @@ const openDetail = (listing: NorskListing) => {
             v-if="mapStore.detailOpen && mapStore.selectedListing"
             :listing="mapStore.selectedListing"
             @back="mapStore.closeDetail()" />
-          <SearchResultsList
-            v-else-if="isSearchActive"
-            :results="searchResults"
-            :query="activeQuery"
-            :has-visible-scope="hasVisibleSearchScope"
-            @select="openDetail" />
-          <div v-else-if="!hasVisibleCategories" class="p-4 text-sm text-primary">
-            Activa empleos o alquileres desde los controles de la izquierda para ver resultados.
+          <div v-else data-list-scroll-container class="min-h-0 flex-1 overflow-y-auto">
+            <SearchResultsList
+              v-if="isSearchActive"
+              :results="searchResults"
+              :query="activeQuery"
+              :has-visible-scope="hasVisibleSearchScope"
+              @select="openDetail" />
+            <div v-else-if="!hasVisibleCategories" class="p-4 text-sm text-primary">
+              Activa empleos o alquileres desde los controles de la izquierda para ver resultados.
+            </div>
+            <ListingList
+              v-else
+              :listings="activeListings"
+              :category="mapStore.selectedCategory"
+              @select="openDetail" />
           </div>
-          <ListingList
-            v-else
-            :listings="activeListings"
-            :category="mapStore.selectedCategory"
-            @select="openDetail" />
         </div>
       </SidebarContent>
     </Sidebar>

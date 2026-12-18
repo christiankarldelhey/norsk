@@ -20,6 +20,10 @@ _Avoid_: search category, result type
 A Listing included in the active Listing Search. A Search Result remains a Job Posting or Rental Listing and does not acquire a separate Listing Category.
 _Avoid_: result listing, search item
 
+**Favorite Listing**:
+A Listing marked by the user for personal follow-up. Favorite status is a user-specific annotation on the same Listing, not a separate Listing Category or a copy of the Listing.
+_Avoid_: saved item, liked listing, bookmark
+
 **Job Posting**:
 A concrete employment opportunity advertised for a location in Norway.
 _Avoid_: job, vacancy, position, employment ad

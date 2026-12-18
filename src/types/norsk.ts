@@ -33,6 +33,7 @@ interface BaseListing {
   sourceUrl: string;
   publishedAt: string;
   imageUrl?: string;
+  favorite?: boolean;
   originalTitle?: string;
   originalDescription?: string;
   originalLanguage?: string;

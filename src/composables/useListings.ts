@@ -3,6 +3,7 @@ import jobPostingsUrl from '@/data/job-postings.json?url';
 import rentalListingsUrl from '@/data/rental-listings.json?url';
 import listingTranslationsUrl from '@/data/listing-translations.json?url';
 import type { JobPosting, ListingSource, ListingTranslations, ListingZoneId, NorskListing, RentalListing } from '@/types/norsk';
+import { useFavorites } from './useFavorites';
 import {
   JOB_CATEGORY_LABELS,
   LISTING_SOURCE_OPTIONS,
@@ -25,6 +26,8 @@ const maxMonthlyRent = shallowRef<number | null>(null);
 const selectedListingZones = shallowRef<ListingZoneId[]>([]);
 const selectedListingSources = shallowRef<ListingSource[]>([]);
 const maxPublicationAgeDays = shallowRef<number | null>(null);
+const showFavoritesOnly = shallowRef(false);
+const { isFavorite } = useFavorites();
 
 const loadListings = async () => {
   try {
@@ -52,6 +55,7 @@ const loadListings = async () => {
 void loadListings();
 
 const matchesSharedListingFilters = (listing: NorskListing): boolean => {
+  if (showFavoritesOnly.value && !isFavorite(listing.id)) return false;
   if (!matchesListingZoneSelection(listing, selectedListingZones.value)) return false;
   if (!matchesListingSourceSelection(listing, selectedListingSources.value)) return false;
   return matchesPublicationWindow(listing.publishedAt, maxPublicationAgeDays.value);
@@ -144,12 +148,17 @@ const clearPublicationWindow = () => {
   maxPublicationAgeDays.value = null;
 };
 
+const setShowFavoritesOnly = (value: boolean) => {
+  showFavoritesOnly.value = Boolean(value);
+};
+
 const clearListingFilters = () => {
   selectedJobCategories.value = [];
   maxMonthlyRent.value = null;
   selectedListingZones.value = [];
   selectedListingSources.value = [];
   maxPublicationAgeDays.value = null;
+  showFavoritesOnly.value = false;
 };
 
 export function useListings() {
@@ -166,6 +175,7 @@ export function useListings() {
     selectedListingZones,
     selectedListingSources,
     maxPublicationAgeDays,
+    showFavoritesOnly,
     availableJobCategories,
     toggleJobCategory,
     clearJobCategories,
@@ -177,6 +187,7 @@ export function useListings() {
     clearListingSources,
     setMaxPublicationAgeDays,
     clearPublicationWindow,
+    setShowFavoritesOnly,
     clearListingFilters,
   };
 }

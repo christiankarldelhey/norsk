@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue';
-import { ArrowLeft, Briefcase, ExternalLink, Home, Languages, MapPin } from 'lucide-vue-next';
+import { ArrowLeft, ExternalLink, Heart, Languages, MapPin } from 'lucide-vue-next';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import type { NorskListing } from '@/types/norsk';
+import { useFavorites } from '../composables/useFavorites';
 import {
   formatDate,
   formatEmploymentTerm,
@@ -27,6 +28,20 @@ const job = computed(() => props.listing.category === 'employment' ? props.listi
 const rental = computed(() => props.listing.category === 'rental' ? props.listing : null);
 const heroImage = computed(() => props.listing.imageUrl || rental.value?.images?.[0]);
 const showOriginal = shallowRef(false);
+const { isFavorite, toggleFavorite } = useFavorites();
+
+const isListingFavorite = computed(() => isFavorite(props.listing.id));
+const favoriteButtonLabel = computed(() => isListingFavorite.value ? 'Guardado en favoritos' : 'Guardar en favoritos');
+const favoriteButtonClass = computed(() => {
+  if (!isListingFavorite.value) return 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50';
+  return props.listing.category === 'employment'
+    ? 'border-blue-600 bg-blue-50 text-blue-700 hover:bg-blue-100'
+    : 'border-emerald-600 bg-emerald-50 text-emerald-700 hover:bg-emerald-100';
+});
+
+const toggleListingFavorite = () => {
+  toggleFavorite(props.listing.id);
+};
 
 watch(() => props.listing.id, () => {
   showOriginal.value = false;
@@ -78,46 +93,39 @@ const salaryLabel = computed(() => {
 </script>
 
 <template>
-  <article class="min-h-full bg-white pb-8 text-primary">
-    <div class="border-b p-4">
+  <article class="flex min-h-0 flex-1 flex-col bg-white text-primary">
+    <div class="shrink-0 border-b p-4">
       <button type="button" class="mb-3 flex items-center gap-1 text-xs font-semibold text-accent" @click="emit('back')">
         <ArrowLeft class="h-3.5 w-3.5" /> Volver a la lista
       </button>
 
-      <div class="flex items-start gap-3">
-        <div
-          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white"
-          :class="listing.category === 'employment' ? 'bg-blue-600' : 'bg-emerald-600'">
-          <Briefcase v-if="listing.category === 'employment'" class="h-5 w-5" />
-          <Home v-else class="h-5 w-5" />
+      <div class="min-w-0">
+        <div class="mb-1 flex flex-wrap items-center gap-2">
+          <Badge :class="listing.category === 'employment' ? 'bg-blue-50 text-blue-700 hover:bg-blue-50' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-50'">
+            {{ categoryLabel }}
+          </Badge>
+          <Badge variant="outline" class="text-gray-600">{{ getSourceLabel(listing.source) }}</Badge>
+          <button
+            v-if="hasTranslation"
+            type="button"
+            class="flex items-center gap-1 rounded-full bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-600 transition-colors hover:bg-gray-200"
+            @click="showOriginal = !showOriginal">
+            <Languages class="h-3 w-3" /> {{ translationToggleLabel }}
+          </button>
         </div>
-        <div class="min-w-0">
-          <div class="mb-1 flex flex-wrap items-center gap-2">
-            <Badge :class="listing.category === 'employment' ? 'bg-blue-50 text-blue-700 hover:bg-blue-50' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-50'">
-              {{ categoryLabel }}
-            </Badge>
-            <Badge variant="outline" class="text-gray-600">{{ getSourceLabel(listing.source) }}</Badge>
-            <button
-              v-if="hasTranslation"
-              type="button"
-              class="flex items-center gap-1 rounded-full bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-600 transition-colors hover:bg-gray-200"
-              @click="showOriginal = !showOriginal">
-              <Languages class="h-3 w-3" /> {{ translationToggleLabel }}
-            </button>
-          </div>
-          <h2 class="text-lg font-bold leading-tight">{{ displayTitle }}</h2>
-          <p class="mt-1 flex items-center gap-1 text-xs text-gray-500">
-            <MapPin class="h-3.5 w-3.5" /> {{ locationLabel }}
-          </p>
-        </div>
+        <h2 class="text-lg font-bold leading-tight">{{ displayTitle }}</h2>
+        <p class="mt-1 flex items-center gap-1 text-xs text-gray-500">
+          <MapPin class="h-3.5 w-3.5" /> {{ locationLabel }}
+        </p>
       </div>
     </div>
 
-    <div v-if="heroImage" class="p-4 pb-0">
-      <img :src="heroImage" :alt="displayTitle" class="h-48 w-full rounded-2xl object-cover" />
-    </div>
+    <div class="min-h-0 flex-1 overflow-y-auto pb-8">
+      <div v-if="heroImage" class="p-4 pb-0">
+        <img :src="heroImage" :alt="displayTitle" class="h-48 w-full rounded-2xl object-cover" />
+      </div>
 
-    <div class="space-y-5 p-4">
+      <div class="space-y-5 p-4">
       <section>
         <h3 class="mb-2 text-xs font-bold uppercase tracking-wide text-gray-500">Descripción</h3>
         <p class="whitespace-pre-line text-sm leading-relaxed text-gray-700">{{ displayDescription }}</p>
@@ -191,24 +199,38 @@ const salaryLabel = computed(() => {
         </div>
       </section>
 
-      <Separator />
-
-      <section class="grid grid-cols-2 gap-4">
-        <div>
-          <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Publicado</h3>
-          <p class="mt-1 text-sm font-medium">{{ formatDate(listing.publishedAt) }}</p>
-        </div>
-        <div v-if="job?.expiresAt">
-          <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Expira</h3>
-          <p class="mt-1 text-sm font-medium">{{ formatDate(job.expiresAt) }}</p>
-        </div>
-      </section>
-
-      <Button as-child class="w-full bg-accent text-white hover:bg-accent/90">
-        <a :href="listing.sourceUrl" target="_blank" rel="noopener noreferrer">
-          Ver anuncio original <ExternalLink class="ml-2 h-4 w-4" />
-        </a>
-      </Button>
     </div>
+    </div>
+
+    <footer class="shrink-0 border-t bg-white p-4 shadow-[0_-10px_24px_rgba(15,23,42,0.08)]">
+      <div class="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+        <p>
+          <span class="font-bold uppercase tracking-wide text-gray-500">Publicado</span>
+          <span class="ml-1 font-medium">{{ formatDate(listing.publishedAt) }}</span>
+        </p>
+        <p v-if="job?.expiresAt">
+          <span class="font-bold uppercase tracking-wide text-gray-500">Expira</span>
+          <span class="ml-1 font-medium">{{ formatDate(job.expiresAt) }}</span>
+        </p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          class="h-10 border px-3 text-xs font-semibold"
+          :class="favoriteButtonClass"
+          :aria-pressed="isListingFavorite"
+          @click="toggleListingFavorite">
+          <Heart class="mr-1.5 h-4 w-4" :class="{ 'fill-current': isListingFavorite }" />
+          <span class="truncate">{{ favoriteButtonLabel }}</span>
+        </Button>
+        <Button as-child class="h-10 bg-accent px-3 text-xs font-semibold text-white hover:bg-accent/90">
+          <a :href="listing.sourceUrl" target="_blank" rel="noopener noreferrer">
+            Ver anuncio original <ExternalLink class="ml-1.5 h-4 w-4" />
+          </a>
+        </Button>
+      </div>
+    </footer>
   </article>
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Briefcase, Home, MapPin } from 'lucide-vue-next';
+import { Briefcase, Heart, Home, MapPin } from 'lucide-vue-next';
 import type { NorskListing } from '@/types/norsk';
+import { useFavorites } from '../composables/useFavorites';
 import {
   formatDate,
   getEmploymentSummary,
@@ -19,6 +20,8 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   select: [listing: NorskListing];
 }>();
+
+const { isFavorite } = useFavorites();
 
 const getPrimaryMeta = (listing: NorskListing): string => {
   return listing.category === 'employment' ? getEmploymentSummary(listing) : getRentalPriceLabel(listing);
@@ -57,6 +60,13 @@ const getListingImage = (listing: NorskListing): string | undefined => {
         <Briefcase v-if="props.listing.category === 'employment'" class="h-7 w-7" />
         <Home v-else class="h-7 w-7" />
       </div>
+      <span
+        v-if="isFavorite(props.listing.id)"
+        title="Guardado en favoritos"
+        class="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-white/95 shadow-sm ring-1 ring-black/5"
+        :class="props.listing.category === 'employment' ? 'text-blue-600' : 'text-emerald-600'">
+        <Heart class="h-3.5 w-3.5 fill-current" />
+      </span>
     </div>
 
     <div class="min-w-0 flex-1">

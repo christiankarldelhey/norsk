@@ -27,7 +27,7 @@ const backToList = () => {
 <template>
   <div class="mobile-sheet block md:hidden">
     <Sheet :open="open" @update:open="close">
-      <SheetContent side="bottom" class="!z-9999 mb-12 h-[72vh] w-full overflow-y-auto overflow-x-hidden bg-background p-0">
+      <SheetContent side="bottom" class="!z-9999 mb-12 flex h-[72vh] w-full flex-col overflow-hidden bg-background p-0">
         <SheetTitle class="sr-only">Detalle del anuncio</SheetTitle>
         <SheetDescription class="sr-only">Información completa del anuncio seleccionado.</SheetDescription>
         <ListingDetail
