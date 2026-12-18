@@ -79,15 +79,22 @@ function hashText(str, seed = 0) {
   return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
 }
 const contentHash = (title, description, occupation = '') => hashText(`${title || ''}\n---\n${occupation}\n---\n${description || ''}`);
-const sharedPrefixLength = (left, right) => {
-  const length = Math.min(left.length, right.length);
+const stripUrls = (text) => text.replace(/https?:\/\/\S+/g, '');
+const sharedLetterPrefixLength = (left, right) => {
+  const comparableLeft = stripUrls(left);
+  const comparableRight = stripUrls(right);
+  const length = Math.min(comparableLeft.length, comparableRight.length);
   let index = 0;
-  while (index < length && left[index] === right[index]) index++;
-  return index;
+  let letters = 0;
+  while (index < length && comparableLeft[index] === comparableRight[index]) {
+    if (/\p{L}/u.test(comparableLeft[index])) letters++;
+    index++;
+  }
+  return letters;
 };
 const isUntranslatedLongText = (source, translated, language) => {
   if (language === 'es' || source.length <= 160) return false;
-  return translated === source || sharedPrefixLength(source, translated) > 100;
+  return translated === source || sharedLetterPrefixLength(source, translated) > 100;
 };
 const proseWordSets = {
   es: new Set('el la los las un una unos unas de del en y o con para por como más muy es son está están este esta estos estas ese esa eso que se su sus al lo le les desde hasta entre sobre también tiene tienen puede pueden debe deben será serán hay no si sí trabajo empleo alquiler vivienda apartamento piso habitación habitaciones cocina baño empresa buscamos ofrecemos disponible incluye incluido mes año fecha contrato experiencia personas persona tareas jornada salario'.split(' ')),
@@ -252,14 +259,14 @@ const responseSchema = {
           descriptionEs: { type: 'STRING' },
           jobCategories: { type: 'ARRAY', items: { type: 'STRING', enum: JOB_CATEGORIES }, maxItems: 2 },
         },
-        required: ['id', 'language', 'titleEs', 'descriptionEs'],
+        required: ['id', 'language', 'titleEs', 'occupationEs', 'descriptionEs'],
       },
     },
   },
   required: ['items'],
 };
 
-async function callGemini(batch) {
+async function callGemini(batch, strictTranslationCheck = false) {
   const input = batch.map((record) => ({
     id: record.id,
     kind: record.kind,
@@ -267,8 +274,11 @@ async function callGemini(batch) {
     occupation: record.occupation || undefined,
     description: record.description,
   }));
+  const prompt = strictTranslationCheck
+    ? `${systemPrompt}\n\nCritical final check: before returning, verify that every title, occupation and description is completely Spanish, including slogans, headings and embedded English or Norwegian sections. Also verify that every employment posting has a translated occupation when present and valid jobCategories.`
+    : systemPrompt;
   const body = {
-    contents: [{ parts: [{ text: `${systemPrompt}\n\nInput JSON:\n${JSON.stringify(input)}` }] }],
+    contents: [{ parts: [{ text: `${prompt}\n\nInput JSON:\n${JSON.stringify(input)}` }] }],
     generationConfig: {
       temperature: 0,
       responseMimeType: 'application/json',
@@ -317,20 +327,42 @@ function validCategories(value) {
 function validateResults(batch, items) {
   const expected = new Map(batch.map((record) => [record.id, record]));
   const results = new Map();
+  const rejections = [];
   for (const item of items) {
     const record = expected.get(String(item?.id || ''));
     if (!record) continue;
-    if (typeof item.language !== 'string' || typeof item.titleEs !== 'string' || typeof item.descriptionEs !== 'string') continue;
-    if (!item.titleEs.trim() || !item.descriptionEs.trim()) continue;
+    if (typeof item.language !== 'string' || typeof item.titleEs !== 'string' || typeof item.descriptionEs !== 'string') {
+      rejections.push(`${record.id}: missing typed translation fields`);
+      continue;
+    }
+    if (!item.titleEs.trim() || !item.descriptionEs.trim()) {
+      rejections.push(`${record.id}: empty title or description`);
+      continue;
+    }
     const categories = validCategories(item.jobCategories);
     const occupation = typeof item.occupationEs === 'string' && item.occupationEs.trim() ? item.occupationEs : undefined;
     const language = item.language.toLowerCase().slice(0, 8);
     const description = cleanTranslationArtifacts(item.descriptionEs);
-    if (!description) continue;
-    if (isUntranslatedLongText(record.description, description, language)) continue;
-    if (containsNonSpanishProse(description)) continue;
-    if (record.kind === 'employment' && !categories) continue;
-    if (record.kind === 'employment' && record.occupation && !occupation) continue;
+    if (!description) {
+      rejections.push(`${record.id}: empty cleaned description`);
+      continue;
+    }
+    if (isUntranslatedLongText(record.description, description, language)) {
+      rejections.push(`${record.id}: long text appears untranslated`);
+      continue;
+    }
+    if (containsNonSpanishProse(description)) {
+      rejections.push(`${record.id}: non-Spanish prose remains`);
+      continue;
+    }
+    if (record.kind === 'employment' && !categories) {
+      rejections.push(`${record.id}: missing valid job categories`);
+      continue;
+    }
+    if (record.kind === 'employment' && record.occupation && !occupation) {
+      rejections.push(`${record.id}: missing occupation translation`);
+      continue;
+    }
     results.set(record.id, {
       sourceHash: record.sourceHash,
       language,
@@ -340,6 +372,7 @@ function validateResults(batch, items) {
       ...(record.kind === 'employment' && categories ? { jobCategories: categories } : {}),
     });
   }
+  if (rejections.length) console.log(`[translate] rejected results: ${rejections.slice(0, 5).join(' | ')}${rejections.length > 5 ? ` | +${rejections.length - 5} more` : ''}`);
   return results;
 }
 
@@ -347,7 +380,7 @@ async function processBatch(batch, depth = 0) {
   let lastError;
   for (let attempt = 0; attempt <= 3; attempt++) {
     try {
-      const response = await callGemini(batch);
+      const response = await callGemini(batch, depth > 0);
       const results = validateResults(batch, response.items);
       let missing = batch.filter((record) => !results.has(record.id));
       let error = missing.length ? `missing ${missing.length}/${batch.length} results` : undefined;
@@ -463,4 +496,7 @@ if (BATCH_LIMIT) {
 
 const coveredListings = writeTranslationOutput();
 console.log(`[translate] wrote ${OUTPUT_FILE}; covered ${coveredListings}/${records.length} listings; unique cache ${translationsByHash.size}; errors ${errors.length}`);
-if (errors.length) process.exit(2);
+if (errors.length) {
+  console.log(`[translate] first errors: ${errors.slice(0, 5).map((entry) => `${entry.id} (${entry.error})`).join(' | ')}`);
+  process.exit(2);
+}

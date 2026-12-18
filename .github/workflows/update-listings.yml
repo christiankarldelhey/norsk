@@ -50,6 +50,18 @@ jobs:
           TRANSLATION_CONCURRENCY: '5'
         run: npm run update:listings
 
+      - name: Upload update reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: listing-update-reports-${{ github.run_id }}
+          path: |
+            .cache/norsk-scraper/translation-errors.json
+            .cache/norsk-scraper/translation-progress.json
+            .cache/norsk-scraper/expired-listings-report.json
+            .cache/norsk-scraper/finn-filter-import-report.json
+          if-no-files-found: ignore
+
       - name: Check whether data changed
         id: data
         run: |

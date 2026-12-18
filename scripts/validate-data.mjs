@@ -23,15 +23,22 @@ function hashText(value, seed = 0) {
   return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
 }
 const hashListing = (item) => hashText(`${item.title || ''}\n---\n${item.category === 'employment' ? item.occupation || '' : ''}\n---\n${item.description || ''}`);
-const sharedPrefixLength = (left, right) => {
-  const length = Math.min(left.length, right.length);
+const stripUrls = (text) => text.replace(/https?:\/\/\S+/g, '');
+const sharedLetterPrefixLength = (left, right) => {
+  const comparableLeft = stripUrls(left);
+  const comparableRight = stripUrls(right);
+  const length = Math.min(comparableLeft.length, comparableRight.length);
   let index = 0;
-  while (index < length && left[index] === right[index]) index++;
-  return index;
+  let letters = 0;
+  while (index < length && comparableLeft[index] === comparableRight[index]) {
+    if (/\p{L}/u.test(comparableLeft[index])) letters++;
+    index++;
+  }
+  return letters;
 };
 const isUntranslatedLongText = (source, translated, language) => {
   if (language === 'es' || source.length <= 160) return false;
-  return translated === source || sharedPrefixLength(source, translated) > 100;
+  return translated === source || sharedLetterPrefixLength(source, translated) > 100;
 };
 const proseWordSets = {
   es: new Set('el la los las un una unos unas de del en y o con para por como más muy es son está están este esta estos estas ese esa eso que se su sus al lo le les desde hasta entre sobre también tiene tienen puede pueden debe deben será serán hay no si sí trabajo empleo alquiler vivienda apartamento piso habitación habitaciones cocina baño empresa buscamos ofrecemos disponible incluye incluido mes año fecha contrato experiencia personas persona tareas jornada salario'.split(' ')),
