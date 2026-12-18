@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Briefcase, Home, List, Search, XIcon } from 'lucide-vue-next';
+import { Briefcase, Home, Search } from 'lucide-vue-next';
 import {
   Sidebar,
   SidebarContent,
@@ -10,7 +10,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { useSidebar } from '@/components/ui/sidebar/utils';
 import { Button } from '@/components/ui/button';
 import ListingDetail from './ListingDetail.vue';
 import ListingList from './ListingList.vue';
@@ -25,7 +24,6 @@ const props = defineProps<{
 }>();
 
 const mapStore = useMapStore();
-const { state } = useSidebar();
 const {
   activeQuery,
   hasVisibleSearchScope,
@@ -33,7 +31,18 @@ const {
   searchResults,
 } = useListingSearch();
 
+const categoryOrder: ListingCategory[] = ['employment', 'rental'];
+
+const visibleCategoryOptions = computed(() => {
+  return categoryOrder.filter((category) => mapStore.visibleCategories[category]);
+});
+
+const showCategorySwitch = computed(() => visibleCategoryOptions.value.length === 2);
+const singleVisibleCategory = computed(() => visibleCategoryOptions.value.length === 1 ? visibleCategoryOptions.value[0] : null);
+const hasVisibleCategories = computed(() => visibleCategoryOptions.value.length > 0);
+
 const activeListings = computed<NorskListing[]>(() => {
+  if (!mapStore.visibleCategories[mapStore.selectedCategory]) return [];
   return mapStore.selectedCategory === 'employment' ? props.jobPostings : props.rentalListings;
 });
 
@@ -64,25 +73,11 @@ const openDetail = (listing: NorskListing) => {
 
 <template>
   <div class="hidden md:block">
-    <Sidebar collapsible="icon">
+    <Sidebar collapsible="none">
       <SidebarContent class="flex h-screen flex-row gap-0 bg-background text-white">
         <SidebarGroup class="w-[50px] min-w-[50px] border-r bg-background">
           <SidebarGroupContent class="flex flex-col items-center pt-2">
             <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton as-child>
-                  <Button
-                    type="button"
-                    :title="mapStore.sidebarExpanded ? 'Cerrar panel de listas' : 'Abrir panel de listas'"
-                    :aria-pressed="mapStore.sidebarExpanded"
-                    class="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl bg-background p-2 text-primary transition-colors hover:bg-secondary"
-                    :class="{ '!bg-slate-700 !text-white hover:!bg-slate-800': mapStore.sidebarExpanded }"
-                    @click="mapStore.setSidebarExpanded(!mapStore.sidebarExpanded)">
-                    <List class="h-5 w-5" />
-                  </Button>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-
               <SidebarMenuItem>
                 <SidebarMenuButton as-child>
                   <Button
@@ -114,8 +109,8 @@ const openDetail = (listing: NorskListing) => {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        <div v-if="state === 'expanded'" data-list-scroll-container class="h-screen flex-1 overflow-y-auto bg-background">
-          <div class="sticky top-0 z-10 flex cursor-default flex-row items-center justify-between gap-3 border-b bg-background p-4 text-primary shadow-sm">
+        <div data-list-scroll-container class="h-screen flex-1 overflow-y-auto bg-background">
+          <div class="sticky top-0 z-10 flex cursor-default flex-row items-center justify-start gap-3 border-b bg-background p-4 text-primary shadow-sm">
             <div class="flex min-w-0 flex-row items-center gap-2">
               <template v-if="isSearchActive">
                 <div class="flex items-center rounded-full bg-slate-700 px-3 py-1.5 text-sm font-semibold text-white">
@@ -124,28 +119,38 @@ const openDetail = (listing: NorskListing) => {
                 <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">{{ searchResults.length }}</span>
               </template>
               <template v-else>
-                <Button
-                  type="button"
-                  size="sm"
-                  class="rounded-full"
-                  :class="tabClass('employment')"
-                  @click="mapStore.setCategory('employment', true)">
-                  <Briefcase class="mr-1 h-4 w-4" /> Empleo
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  class="rounded-full"
-                  :class="tabClass('rental')"
-                  @click="mapStore.setCategory('rental', true)">
-                  <Home class="mr-1 h-4 w-4" /> Alquileres
-                </Button>
-                <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">{{ activeListings.length }}</span>
+                <template v-if="showCategorySwitch">
+                  <Button
+                    type="button"
+                    size="sm"
+                    class="rounded-full"
+                    :class="tabClass('employment')"
+                    @click="mapStore.setCategory('employment', true)">
+                    <Briefcase class="mr-1 h-4 w-4" /> Empleo
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    class="rounded-full"
+                    :class="tabClass('rental')"
+                    @click="mapStore.setCategory('rental', true)">
+                    <Home class="mr-1 h-4 w-4" /> Alquileres
+                  </Button>
+                </template>
+                <div
+                  v-else-if="singleVisibleCategory"
+                  class="flex items-center rounded-full px-3 py-1.5 text-sm font-semibold text-white"
+                  :class="singleVisibleCategory === 'employment' ? 'bg-blue-600' : 'bg-emerald-600'">
+                  <Briefcase v-if="singleVisibleCategory === 'employment'" class="mr-1 h-4 w-4" />
+                  <Home v-else class="mr-1 h-4 w-4" />
+                  {{ singleVisibleCategory === 'employment' ? 'Empleo' : 'Alquileres' }}
+                </div>
+                <div v-else class="rounded-full bg-gray-100 px-3 py-1.5 text-sm font-semibold text-gray-500">
+                  Sin categorías activas
+                </div>
+                <span v-if="hasVisibleCategories" class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">{{ activeListings.length }}</span>
               </template>
             </div>
-            <button type="button" title="Cerrar panel" class="cursor-pointer" @click="mapStore.setSidebarExpanded(false)">
-              <XIcon class="h-5 w-5" />
-            </button>
           </div>
 
           <ListingDetail
@@ -158,6 +163,9 @@ const openDetail = (listing: NorskListing) => {
             :query="activeQuery"
             :has-visible-scope="hasVisibleSearchScope"
             @select="openDetail" />
+          <div v-else-if="!hasVisibleCategories" class="p-4 text-sm text-primary">
+            Activa empleos o alquileres desde los controles de la izquierda para ver resultados.
+          </div>
           <ListingList
             v-else
             :listings="activeListings"

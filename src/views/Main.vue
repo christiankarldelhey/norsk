@@ -74,7 +74,7 @@ const closeMobileDetail = () => {
 
 <template>
   <SidebarProvider
-    :open="!isMobile && mapStore.sidebarExpanded"
+    :open="true"
     :default-open="true"
     style="--sidebar-width: 35rem;">
     <NorskSidebar

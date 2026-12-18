@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
-import { Check, ChevronDown } from 'lucide-vue-next';
-import type { ListingCategory, NorskListing } from '@/types/norsk';
+import { ChevronDown } from 'lucide-vue-next';
+import type { ListingCategory, ListingSource, NorskListing } from '@/types/norsk';
 import {
   LISTING_SOURCE_OPTIONS,
   LISTING_ZONE_OPTIONS,
@@ -116,10 +116,12 @@ const publicationButtonClass = (days: number | null): string => {
     : 'border-gray-200 bg-white text-gray-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900';
 };
 
-const sourceButtonClass = (active: boolean): string => {
-  return active
-    ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
-    : 'border-gray-200 bg-white text-gray-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900';
+const activeSourceCount = computed(() => {
+  return selectedListingSources.value.length || LISTING_SOURCE_OPTIONS.length;
+});
+
+const isOnlyActiveSource = (source: ListingSource): boolean => {
+  return isListingSourceSelected(source) && activeSourceCount.value === 1;
 };
 </script>
 
@@ -204,34 +206,46 @@ const sourceButtonClass = (active: boolean): string => {
       </div>
     </details>
 
-    <section>
-      <div class="flex items-center justify-between gap-2">
-        <h3 class="text-sm font-semibold">Fuente</h3>
-        <button
-          v-if="selectedListingSources.length"
-          type="button"
-          class="cursor-pointer text-xs font-semibold text-gray-500 transition-colors hover:text-slate-900"
-          @click="clearListingSources">
-          Limpiar
-        </button>
-      </div>
-      <div class="mt-2 grid grid-cols-2 gap-2">
-        <button
+    <details class="group" open>
+      <summary class="flex cursor-pointer list-none items-center justify-between rounded-xl px-1 py-1 text-sm font-semibold transition-colors hover:bg-secondary [&::-webkit-details-marker]:hidden">
+        <span class="flex items-center gap-2">
+          Fuente
+          <span v-if="selectedListingSources.length" class="rounded-full bg-slate-700 px-2 py-0.5 text-xs font-bold text-white">
+            {{ selectedListingSources.length }}
+          </span>
+        </span>
+        <ChevronDown class="h-4 w-4 text-gray-500 transition-transform group-open:rotate-180" />
+      </summary>
+
+      <div class="mt-2 rounded-xl border bg-gray-50 p-2">
+        <div class="flex items-center justify-between px-2 pb-1">
+          <p class="text-xs text-gray-500">Puedes elegir una o varias fuentes.</p>
+          <button
+            v-if="selectedListingSources.length"
+            type="button"
+            class="cursor-pointer text-xs font-semibold text-gray-500 transition-colors hover:text-slate-900"
+            @click="clearListingSources">
+            Limpiar
+          </button>
+        </div>
+        <label
           v-for="option in sourceOptions"
           :key="option.id"
-          type="button"
-          :aria-pressed="isListingSourceSelected(option.id)"
-          class="flex min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
-          :class="sourceButtonClass(isListingSourceSelected(option.id))"
-          @click="toggleListingSource(option.id)">
-          <Check v-if="isListingSourceSelected(option.id)" class="h-3.5 w-3.5 shrink-0" />
-          <span class="truncate">{{ option.label }}</span>
-          <span class="opacity-70">{{ option.count }}</span>
-        </button>
+          class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-white"
+          :class="{ 'cursor-not-allowed opacity-50': isOnlyActiveSource(option.id) }">
+          <input
+            type="checkbox"
+            class="h-4 w-4 rounded border-gray-300 accent-slate-700"
+            :checked="isListingSourceSelected(option.id)"
+            :disabled="isOnlyActiveSource(option.id)"
+            @change="toggleListingSource(option.id)" />
+          <span class="min-w-0 flex-1 truncate">{{ option.label }}</span>
+          <span class="text-xs text-gray-500">{{ option.count }}</span>
+        </label>
+        <p v-if="category === 'rental'" class="px-2 pt-1 text-[11px] leading-relaxed text-gray-500">
+          Los alquileres actuales provienen de FINN.no.
+        </p>
       </div>
-      <p v-if="category === 'rental'" class="mt-1 text-[11px] text-gray-500">
-        Los alquileres actuales provienen de FINN.no.
-      </p>
-    </section>
+    </details>
   </div>
 </template>

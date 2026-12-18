@@ -48,7 +48,14 @@ export const useMapStore = defineStore('map', {
     },
     setCategoryVisibility(category: ListingCategory, visible: boolean): void {
       this.visibleCategories[category] = visible;
-      if (visible) return;
+
+      if (visible) {
+        if (!this.visibleCategories[this.selectedCategory]) {
+          this.selectedCategory = category;
+          this.detailOpen = false;
+        }
+        return;
+      }
 
       if (this.selectedListing?.category === category) {
         this.clearSelectedListing();

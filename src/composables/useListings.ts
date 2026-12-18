@@ -128,6 +128,7 @@ const toggleListingSource = (source: ListingSource) => {
     return;
   }
 
+  if (activeSources.length === 1) return;
   selectedListingSources.value = activeSources.filter((entry) => entry !== source);
 };
 
