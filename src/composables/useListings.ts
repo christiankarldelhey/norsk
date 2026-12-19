@@ -2,6 +2,7 @@ import { computed, shallowRef } from 'vue';
 import jobPostingsUrl from '@/data/job-postings.json?url';
 import rentalListingsUrl from '@/data/rental-listings.json?url';
 import listingTranslationsUrl from '@/data/listing-translations.json?url';
+import favoriteListingsArchiveUrl from '@/data/favorite-listings-archive.json?url';
 import type { JobPosting, ListingSource, ListingTranslations, ListingZoneId, NorskListing, RentalListing } from '@/types/norsk';
 import { useFavorites } from './useFavorites';
 import {
@@ -29,22 +30,36 @@ const maxPublicationAgeDays = shallowRef<number | null>(null);
 const showFavoritesOnly = shallowRef(false);
 const { isFavorite } = useFavorites();
 
+const mergeUnavailableFavorites = <T extends NorskListing>(activeListings: T[], archivedListings: T[]): T[] => {
+  const activeIds = new Set(activeListings.map((listing) => listing.id));
+  const unavailableListings = archivedListings
+    .filter((listing) => !activeIds.has(listing.id))
+    .map((listing) => ({ ...listing, unavailable: true }));
+  return [...activeListings, ...unavailableListings];
+};
+
 const loadListings = async () => {
   try {
-    const [jobsResponse, rentalsResponse, translationsResponse] = await Promise.all([
+    const [jobsResponse, rentalsResponse, translationsResponse, favoriteArchiveResponse] = await Promise.all([
       fetch(jobPostingsUrl),
       fetch(rentalListingsUrl),
       fetch(listingTranslationsUrl),
+      fetch(favoriteListingsArchiveUrl),
     ]);
     if (!jobsResponse.ok || !rentalsResponse.ok) throw new Error('No se pudieron cargar los datos');
-    const [jobsJson, rentalsJson, translationsJson] = await Promise.all([
+    const [jobsJson, rentalsJson, translationsJson, favoriteArchiveJson] = await Promise.all([
       jobsResponse.json(),
       rentalsResponse.json(),
       translationsResponse.ok ? translationsResponse.json() : Promise.resolve({}),
+      favoriteArchiveResponse.ok ? favoriteArchiveResponse.json() : Promise.resolve([]),
     ]);
     const translations = translationsJson as ListingTranslations;
-    allJobPostings.value = applyListingTranslations(normalizeJobPostings(jobsJson), translations);
-    allRentalListings.value = applyListingTranslations(normalizeRentalListings(rentalsJson), translations);
+    const activeJobs = applyListingTranslations(normalizeJobPostings(jobsJson), translations);
+    const activeRentals = applyListingTranslations(normalizeRentalListings(rentalsJson), translations);
+    const archivedJobs = applyListingTranslations(normalizeJobPostings(favoriteArchiveJson), translations);
+    const archivedRentals = applyListingTranslations(normalizeRentalListings(favoriteArchiveJson), translations);
+    allJobPostings.value = mergeUnavailableFavorites(activeJobs, archivedJobs);
+    allRentalListings.value = mergeUnavailableFavorites(activeRentals, archivedRentals);
   } catch (error) {
     listingsError.value = error instanceof Error ? error.message : 'Error cargando los datos';
   } finally {
@@ -55,6 +70,7 @@ const loadListings = async () => {
 void loadListings();
 
 const matchesSharedListingFilters = (listing: NorskListing): boolean => {
+  if (listing.unavailable && !isFavorite(listing.id)) return false;
   if (showFavoritesOnly.value && !isFavorite(listing.id)) return false;
   if (!matchesListingZoneSelection(listing, selectedListingZones.value)) return false;
   if (!matchesListingSourceSelection(listing, selectedListingSources.value)) return false;

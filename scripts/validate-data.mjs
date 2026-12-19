@@ -7,6 +7,8 @@ const DATA_DIR = path.join(ROOT, 'src/data');
 const jobs = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'job-postings.json'), 'utf8'));
 const rentals = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'rental-listings.json'), 'utf8'));
 const translations = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'listing-translations.json'), 'utf8'));
+const favoriteArchivePath = path.join(DATA_DIR, 'favorite-listings-archive.json');
+const favoriteArchive = fs.existsSync(favoriteArchivePath) ? JSON.parse(fs.readFileSync(favoriteArchivePath, 'utf8')) : [];
 
 function hashText(value, seed = 0) {
   let h1 = 0xdeadbeef ^ seed;
@@ -124,11 +126,20 @@ for (const item of all) {
   if (item.category === 'employment' && !translation.jobCategories?.length) jobsWithoutCategories++;
   if (item.category === 'employment' && item.occupation && !translation.occupation) missingOccupationTranslations++;
 }
-const unknownTranslationIds = Object.keys(translations).filter((id) => !ids.has(id));
+const archivedIds = new Set();
+for (const item of favoriteArchive) {
+  if (archivedIds.has(item.id)) errors.push(`${item.id}: duplicated archived favorite id`);
+  archivedIds.add(item.id);
+  for (const field of ['id', 'title', 'description', 'sourceUrl', 'source', 'category']) {
+    if (typeof item[field] !== 'string' || !item[field]) errors.push(`${item.id || 'unknown'}: archived favorite missing ${field}`);
+  }
+}
+const unknownTranslationIds = Object.keys(translations).filter((id) => !ids.has(id) && !archivedIds.has(id));
 
 console.log(JSON.stringify({
   jobs: jobs.length,
   rentals: rentals.length,
+  archivedFavorites: favoriteArchive.length,
   translations: Object.keys(translations).length,
   missingTranslations,
   staleTranslations,

@@ -34,6 +34,7 @@ interface BaseListing {
   publishedAt: string;
   imageUrl?: string;
   favorite?: boolean;
+  unavailable?: boolean;
   originalTitle?: string;
   originalDescription?: string;
   originalLanguage?: string;

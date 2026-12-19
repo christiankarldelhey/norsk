@@ -43,6 +43,7 @@ const getListingImage = (listing: NorskListing): string | undefined => {
     type="button"
     data-listing-card
     class="flex w-full cursor-pointer gap-3 border-b p-4 text-left text-primary transition-colors hover:bg-secondary"
+    :class="{ 'opacity-75': props.listing.unavailable }"
     @click="emit('select', props.listing)">
     <div class="relative h-20 w-28 shrink-0 overflow-hidden rounded-xl">
       <img
@@ -50,7 +51,8 @@ const getListingImage = (listing: NorskListing): string | undefined => {
         :src="getListingImage(props.listing)"
         :alt="props.listing.title"
         loading="lazy"
-        class="h-full w-full object-cover" />
+        class="h-full w-full object-cover"
+        :class="{ grayscale: props.listing.unavailable }" />
       <div
         v-else
         class="flex h-full w-full items-center justify-center"
@@ -60,6 +62,11 @@ const getListingImage = (listing: NorskListing): string | undefined => {
         <Briefcase v-if="props.listing.category === 'employment'" class="h-7 w-7" />
         <Home v-else class="h-7 w-7" />
       </div>
+      <span
+        v-if="props.listing.unavailable"
+        class="absolute left-1.5 top-1.5 rounded-full bg-slate-900/85 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+        No disponible
+      </span>
       <span
         v-if="isFavorite(props.listing.id)"
         title="Guardado en favoritos"

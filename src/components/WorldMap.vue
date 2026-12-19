@@ -39,7 +39,7 @@ const markerIcons = {
 const getMarkerIcon = (listing: NorskListing, selected = false): L.Icon<L.IconOptions> => {
   const config = markerIcons[listing.category];
   const size = selected ? 38 : 32;
-  const color = selected ? config.selectedColor : config.color;
+  const color = listing.unavailable ? '#64748b' : selected ? config.selectedColor : config.color;
 
   return L.divIcon({
     html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:${color};border:3px solid white;box-shadow:0 8px 20px rgba(15,23,42,.28);display:flex;align-items:center;justify-content:center;transform:translateZ(0);">${config.svg}</div>`,

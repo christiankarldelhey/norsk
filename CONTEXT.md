@@ -24,6 +24,10 @@ _Avoid_: result listing, search item
 A Listing marked by the user for personal follow-up. Favorite status is a user-specific annotation on the same Listing, not a separate Listing Category or a copy of the Listing.
 _Avoid_: saved item, liked listing, bookmark
 
+**Archived Favorite Listing**:
+A Favorite Listing whose source advertisement is no longer active but whose last stored Listing information is preserved for reference. It is the same Listing in an unavailable state, not a new active opportunity.
+_Avoid_: expired favorite, disabled listing, zombie listing
+
 **Job Posting**:
 A concrete employment opportunity advertised for a location in Norway.
 _Avoid_: job, vacancy, position, employment ad

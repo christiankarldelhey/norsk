@@ -8,6 +8,7 @@ const CACHE_DIR = process.env.NORSK_CACHE_DIR || path.join(ROOT, '.cache/norsk-s
 const JOBS_FILE = path.join(DATA_DIR, 'job-postings.json');
 const RENTALS_FILE = path.join(DATA_DIR, 'rental-listings.json');
 const TRANSLATIONS_FILE = path.join(DATA_DIR, 'listing-translations.json');
+const FAVORITE_ARCHIVE_FILE = path.join(DATA_DIR, 'favorite-listings-archive.json');
 fs.mkdirSync(CACHE_DIR, { recursive: true });
 
 const today = new Intl.DateTimeFormat('en-CA', {
@@ -35,7 +36,8 @@ if (expiredRentals) fs.writeFileSync(RENTALS_FILE, JSON.stringify(activeRentals)
 let removedTranslations = 0;
 if (fs.existsSync(TRANSLATIONS_FILE)) {
   const translations = JSON.parse(fs.readFileSync(TRANSLATIONS_FILE, 'utf8'));
-  const activeIds = new Set([...activeJobs, ...activeRentals].map((listing) => listing.id));
+  const favoriteArchive = fs.existsSync(FAVORITE_ARCHIVE_FILE) ? JSON.parse(fs.readFileSync(FAVORITE_ARCHIVE_FILE, 'utf8')) : [];
+  const activeIds = new Set([...activeJobs, ...activeRentals, ...favoriteArchive].map((listing) => listing.id));
   const activeTranslations = Object.fromEntries(
     Object.entries(translations).filter(([id]) => activeIds.has(id)),
   );

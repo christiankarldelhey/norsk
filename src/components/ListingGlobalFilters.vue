@@ -48,6 +48,7 @@ const categoryListings = computed<NorskListing[]>(() => {
 });
 
 const matchesCategorySpecificFilter = (listing: NorskListing): boolean => {
+  if (listing.unavailable && !isFavorite(listing.id)) return false;
   if (listing.category === 'employment') {
     return !selectedJobCategories.value.length
       || Boolean(listing.jobCategories?.some((category) => selectedJobCategories.value.includes(category)));

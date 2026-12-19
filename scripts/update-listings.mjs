@@ -14,9 +14,16 @@ const DATA_FILES = [
   'src/data/job-postings.json',
   'src/data/rental-listings.json',
   'src/data/listing-translations.json',
+  'src/data/favorite-listings-archive.json',
 ];
 
 const steps = [
+  {
+    name: 'favorites-archive',
+    label: 'Archivar snapshots de favoritos antes de actualizar',
+    command: process.execPath,
+    args: [path.join(ROOT, 'scripts/archive-favorite-listings.mjs')],
+  },
   {
     name: 'scrape',
     label: 'Actualizar EURES y alquileres de FINN',
@@ -77,10 +84,12 @@ function readDataSnapshot() {
   const jobs = readJson('src/data/job-postings.json');
   const rentals = readJson('src/data/rental-listings.json');
   const translations = readJson('src/data/listing-translations.json');
+  const favoriteArchive = readJson('src/data/favorite-listings-archive.json');
   return {
     jobs: { count: jobs.length, ids: new Set(jobs.map((listing) => listing.id)) },
     rentals: { count: rentals.length, ids: new Set(rentals.map((listing) => listing.id)) },
     translationCount: Object.keys(translations).length,
+    favoriteArchiveCount: favoriteArchive.length,
   };
 }
 
@@ -116,6 +125,7 @@ async function publishDataChanges(beforeSnapshot) {
     `Jobs: ${beforeSnapshot.jobs.count} -> ${afterSnapshot.jobs.count} (+${jobDiff.added}/-${jobDiff.removed})`,
     `Rentals: ${beforeSnapshot.rentals.count} -> ${afterSnapshot.rentals.count} (+${rentalDiff.added}/-${rentalDiff.removed})`,
     `Translations: ${beforeSnapshot.translationCount} -> ${afterSnapshot.translationCount}`,
+    `Favorite archive: ${beforeSnapshot.favoriteArchiveCount} -> ${afterSnapshot.favoriteArchiveCount}`,
   ].join('\n');
 
   await git(['add', '--', ...DATA_FILES]);

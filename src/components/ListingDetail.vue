@@ -105,6 +105,7 @@ const salaryLabel = computed(() => {
             {{ categoryLabel }}
           </Badge>
           <Badge variant="outline" class="text-gray-600">{{ getSourceLabel(listing.source) }}</Badge>
+          <Badge v-if="listing.unavailable" class="bg-slate-100 text-slate-700 hover:bg-slate-100">No disponible</Badge>
           <button
             v-if="hasTranslation"
             type="button"
@@ -122,10 +123,14 @@ const salaryLabel = computed(() => {
 
     <div class="min-h-0 flex-1 overflow-y-auto pb-8">
       <div v-if="heroImage" class="p-4 pb-0">
-        <img :src="heroImage" :alt="displayTitle" class="h-48 w-full rounded-2xl object-cover" />
+        <img :src="heroImage" :alt="displayTitle" class="h-48 w-full rounded-2xl object-cover" :class="{ grayscale: listing.unavailable }" />
       </div>
 
       <div class="space-y-5 p-4">
+      <div v-if="listing.unavailable" class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
+        Este anuncio ya no está disponible en la fuente original. Conservamos la información guardada porque está en favoritos.
+      </div>
+
       <section>
         <h3 class="mb-2 text-xs font-bold uppercase tracking-wide text-gray-500">Descripción</h3>
         <p class="whitespace-pre-line text-sm leading-relaxed text-gray-700">{{ displayDescription }}</p>
@@ -225,7 +230,10 @@ const salaryLabel = computed(() => {
           <Heart class="mr-1.5 h-4 w-4" :class="{ 'fill-current': isListingFavorite }" />
           <span class="truncate">{{ favoriteButtonLabel }}</span>
         </Button>
-        <Button as-child class="h-10 bg-accent px-3 text-xs font-semibold text-white hover:bg-accent/90">
+        <Button v-if="listing.unavailable" type="button" disabled class="h-10 px-3 text-xs font-semibold">
+          Anuncio no disponible
+        </Button>
+        <Button v-else as-child class="h-10 bg-accent px-3 text-xs font-semibold text-white hover:bg-accent/90">
           <a :href="listing.sourceUrl" target="_blank" rel="noopener noreferrer">
             Ver anuncio original <ExternalLink class="ml-1.5 h-4 w-4" />
           </a>

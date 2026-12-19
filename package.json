@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "scrape:norsk": "node scripts/scrape-norsk.mjs",
     "import:finn-jobs": "node scripts/import-finn-job-filter.mjs",
+    "archive:favorite-listings": "node scripts/archive-favorite-listings.mjs",
     "translate:listings": "node scripts/translate-listings.mjs",
     "clean:expired-listings": "node scripts/clean-expired-listings.mjs",
     "validate:listings": "node scripts/validate-data.mjs",

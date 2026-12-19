@@ -19,10 +19,11 @@ Al 18 de diciembre de 2026:
 - Al momento de escribir este handoff, antes de commitear esta documentación, `main` estaba limpio y sincronizado con `origin/main`.
 - Último commit funcional incluido en ese estado: `7cd4fd3` — `Filter sidebar listings by map viewport`.
 - Ese push ya desplegó correctamente en GitHub Pages.
-- La aplicación es completamente estática: no usa backend, base de datos ni servidor propio.
+- La aplicación se publica como frontend estático sin servidor propio; los favoritos usan una tabla externa mínima de Supabase.
 - GitHub Actions compila `dist/` y publica en GitHub Pages en cada push a `main`.
 - `VITE_CARTO_API_KEY` está configurado como secret de GitHub Actions para el mapa.
-- `GEMINI_API_KEY` solo se usa localmente para traducir/categorizar datos. No debe exponerse en frontend ni subirse al repositorio.
+- `GEMINI_API_KEY` se usa en el workflow de actualización y puede existir localmente para traducir/categorizar datos. No debe exponerse en frontend ni subirse al repositorio.
+- Supabase requiere las variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`; la tabla compartida se define en `supabase/favorites.sql`.
 
 ## Qué hace hoy la aplicación
 
@@ -41,6 +42,8 @@ Funcionalidades principales ya implementadas:
 - Filtros:
   - empleos por Job Category
   - alquileres por Estimated Monthly Rent máximo
+- Favorite Listings sincronizados por ID en Supabase, con corazón en tarjetas y filtro "Solo favoritos".
+- Archived Favorite Listings conservados como snapshots cuando la fuente original desaparece; se muestran como no disponibles y sin acción externa activa.
 - Listing Search basado en texto sobre título, empleador/ocupación, ubicación, categorías y descripción.
 - La búsqueda reemplazó la búsqueda anterior de lugares: ahora busca Listings existentes, no ubicaciones geográficas externas.
 - Cuando hay búsqueda activa:
@@ -81,12 +84,13 @@ npm run update:listings
 
 Ejecuta en orden:
 
-1. EURES + alquileres FINN.no
-2. empleos FINN.no
-3. limpieza de Listings expirados
-4. traducción/categorización incremental con Gemini
-5. validación de integridad
-6. commit y push de los tres JSON de datos si todo salió bien
+1. archivo de snapshots de Favorite Listings desde IDs de Supabase
+2. EURES + alquileres FINN.no
+3. empleos FINN.no
+4. limpieza de Listings expirados, conservando traducciones de favoritos archivados
+5. traducción/categorización incremental con Gemini
+6. validación de integridad
+7. commit y push de los JSON de datos si todo salió bien
 
 Importante:
 
@@ -95,6 +99,7 @@ Importante:
   - `src/data/job-postings.json`
   - `src/data/rental-listings.json`
   - `src/data/listing-translations.json`
+  - `src/data/favorite-listings-archive.json`
 - Si hay archivos staged ajenos a esos JSON, se detiene para no mezclar trabajo manual con datos generados.
 - `.cache/norsk-scraper` contiene caché e informes locales y no se commitea.
 - La traducción es incremental gracias al hash del Original Listing Text.
@@ -114,7 +119,8 @@ Importante:
 | `src/components/SearchResultsList.vue` | Lista de Search Results |
 | `src/components/ListingList.vue` | Lista scroleable de Listings por categoría |
 | `src/components/ListingFilters.vue` | Filtros por Job Category y Estimated Monthly Rent |
-| `src/composables/useListings.ts` | Carga, normalización, traducción y filtros de datos |
+| `src/composables/useListings.ts` | Carga, normalización, traducción, favoritos archivados y filtros de datos |
+| `src/composables/useFavorites.ts` | Cache local y sincronización remota compartida de Favorite Listings |
 | `src/composables/useListingSearch.ts` | Índice MiniSearch, debounce, ranking y estado de resultados |
 | `src/composables/useListingListState.ts` | Estado de scroll/expanders de listas |
 | `src/store/mapStore.ts` | Estado global de mapa, selección, sidebar, categorías visibles y viewport |
@@ -126,7 +132,7 @@ Importante:
 
 ## Decisiones y restricciones importantes
 
-- La app es estática a propósito. La frescura de datos depende de correr el pipeline y publicar nuevos JSON, no de una API runtime.
+- La app se publica estática a propósito. La frescura de Listings depende de correr el pipeline y publicar nuevos JSON; solo los IDs de Favorite Listings se sincronizan en runtime contra Supabase.
 - `CONTEXT.md` es solamente glosario de dominio. No usarlo como spec, notas de implementación ni lista de pendientes.
 - Las EURES-Linked FINN Job Postings conservan `euresId` como provenance. No tratarlas como duplicados independientes de FINN.
 - No hay framework de tests unitarios configurado actualmente. Verificación principal:

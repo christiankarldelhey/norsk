@@ -17,12 +17,14 @@ npm run build
 
 ## Producción
 
-La app es completamente estática: no usa backend, base de datos ni servidor propio. GitHub Actions compila `dist/` y publica producción en GitHub Pages en cada push a `main`:
+La app se publica como frontend estático en GitHub Pages, sin servidor propio. La única dependencia runtime externa es una tabla mínima de Supabase para sincronizar favoritos. GitHub Actions compila `dist/` y publica producción en cada push a `main`:
 
 - Producción: <https://christiankarldelhey.github.io/norsk/>
 - Workflow: `.github/workflows/deploy.yml`
 
-La key frontend del mapa se configura como GitHub Actions secret `VITE_CARTO_API_KEY`. `GEMINI_API_KEY` solo se usa localmente para actualizar/traducir datos y no debe subirse como secreto del frontend.
+La key frontend del mapa se configura como GitHub Actions secret `VITE_CARTO_API_KEY`. Para favoritos se usan `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`; la publishable key queda expuesta en el frontend por diseño y las políticas de `supabase/favorites.sql` la limitan a leer, insertar y borrar IDs en la tabla compartida. `GEMINI_API_KEY` solo se usa para actualizar/traducir datos y no debe subirse como secreto del frontend.
+
+La tabla de favoritos se crea ejecutando `supabase/favorites.sql` en el SQL Editor de Supabase. Para desarrollo local, copiar `.env.example` a `.env` y completar las dos variables de Supabase.
 
 ## Datos
 
@@ -31,6 +33,7 @@ Los datos reales importados están en:
 - `src/data/job-postings.json`: empleos de EURES y FINN.no en su idioma original.
 - `src/data/rental-listings.json`: alquileres de FINN.no en su idioma original.
 - `src/data/listing-translations.json`: presentación en español, categorías de empleo y hash del texto original.
+- `src/data/favorite-listings-archive.json`: snapshots de Favorite Listings preservados aunque el anuncio original desaparezca.
 
 La interfaz muestra español por defecto cuando existe traducción y permite volver al texto original desde el detalle.
 
@@ -43,6 +46,9 @@ npm run scrape:norsk
 # Importa/actualiza el filtro de empleos de FINN.no y quita empleos FINN que ya no están vigentes
 npm run import:finn-jobs
 
+# Sincroniza IDs favoritos de Supabase y preserva snapshots antes de actualizar fuentes
+npm run archive:favorite-listings
+
 # Quita empleos/alquileres cuya fecha límite ya pasó y poda traducciones de ids eliminados
 npm run clean:expired-listings
 
@@ -54,14 +60,16 @@ npm run translate:listings
 npm run validate:listings
 
 # O ejecuta la actualización completa en el orden correcto:
-# EURES + alquileres FINN → empleos FINN → expirados → traducción → validación
+# archivo de favoritos → EURES + alquileres FINN → empleos FINN → expirados → traducción → validación
 # → commit y push de los JSON de datos
 npm run update:listings
 ```
 
-`npm run update:listings` es el comando manual recomendado. Se detiene si una etapa falla para no dejar datos inconsistentes. Si la validación termina correctamente, commitea y pushea únicamente estos archivos de datos: `src/data/job-postings.json`, `src/data/rental-listings.json` y `src/data/listing-translations.json`. Nunca incluye otros archivos staged o modificados; si hay cambios staged ajenos a esos JSON, se detiene con un aviso. Para actualizar sin commitear usa `npm run update:listings -- --no-commit`; para commitear sin pushear usa `npm run update:listings -- --no-push`.
+`npm run update:listings` es el comando manual recomendado. Se detiene si una etapa falla para no dejar datos inconsistentes. Si la validación termina correctamente, commitea y pushea únicamente estos archivos de datos: `src/data/job-postings.json`, `src/data/rental-listings.json`, `src/data/listing-translations.json` y `src/data/favorite-listings-archive.json`. Nunca incluye otros archivos staged o modificados; si hay cambios staged ajenos a esos JSON, se detiene con un aviso. Para actualizar sin commitear usa `npm run update:listings -- --no-commit`; para commitear sin pushear usa `npm run update:listings -- --no-push`.
 
 Durante la actualización, las ofertas de EURES que solo apuntan a FINN.no se re-enriquecen con el detalle fresco de FINN y conservan `euresId` como vínculo de procedencia; así el sincronizador de FINN no las borra por error cuando no aparecen en el filtro independiente de empleos. Los alquileres se reescriben desde el filtro vigente de FINN, por lo que los anuncios que desaparecen o devuelven 404 quedan fuera.
+
+Antes de esa reescritura, `archive:favorite-listings` lee los IDs favoritos de Supabase y guarda en `favorite-listings-archive.json` el último snapshot conocido de cada Favorite Listing. La interfaz deduplica esos snapshots contra los Listings activos: si el anuncio desaparece, el favorito se muestra como Archived Favorite Listing/no disponible y el enlace original queda deshabilitado. Las traducciones de esos IDs se conservan durante la limpieza.
 
 Los scripts guardan caché e informes en `.cache/norsk-scraper`, que no se commitea. La traducción reutiliza entradas existentes cuando el hash del texto original no cambió y escribe `src/data/listing-translations.json` parcialmente cada 5 lotes, además de la escritura final. También retraduce entradas incompletas: empleos sin categoría/ocupación traducida, descripciones largas que quedaron sin traducir o descripciones que conservan secciones en noruego/inglés.
 

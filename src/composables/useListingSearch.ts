@@ -3,6 +3,7 @@ import MiniSearch, { type SearchResult } from 'minisearch';
 import type { JobPosting, NorskListing, RentalListing } from '@/types/norsk';
 import { getJobCategoryLabel } from '@/utils/listings';
 import { useListings } from './useListings';
+import { useFavorites } from './useFavorites';
 import { useMapStore } from '../store/mapStore';
 
 type SearchDocument = {
@@ -130,6 +131,7 @@ const initializeListingSearch = () => {
 
   const mapStore = useMapStore();
   const { allJobPostings, allRentalListings } = useListings();
+  const { isFavorite } = useFavorites();
 
   const searchDocuments = computed<SearchDocument[]>(() => {
     return [...allJobPostings.value, ...allRentalListings.value].map((listing) => ({
@@ -173,7 +175,7 @@ const initializeListingSearch = () => {
     const results = searchIndex.value.search(activeQuery.value);
     const scopedResults = results.filter((result) => {
       const listing = listingById.value.get(String(result.id));
-      return listing ? mapStore.visibleCategories[listing.category] : false;
+      return Boolean(listing && mapStore.visibleCategories[listing.category] && (!listing.unavailable || isFavorite(listing.id)));
     });
     return sortSearchResults(scopedResults, listingById.value);
   });
