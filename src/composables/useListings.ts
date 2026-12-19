@@ -106,8 +106,20 @@ const availableJobCategories = computed(() => {
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'es'));
 });
 
+const uniqueValidValues = <T extends string>(values: string[], isValid: (value: string) => boolean): T[] => {
+  return [...new Set(values.filter(isValid))] as T[];
+};
+
+const isJobCategory = (category: string): boolean => Boolean(JOB_CATEGORY_LABELS[category]);
+const isListingZone = (zone: string): zone is ListingZoneId => LISTING_ZONE_OPTIONS.some((option) => option.id === zone);
+const isListingSource = (source: string): source is ListingSource => LISTING_SOURCE_OPTIONS.some((option) => option.id === source);
+
+const setJobCategories = (categories: string[]) => {
+  selectedJobCategories.value = uniqueValidValues(categories, isJobCategory);
+};
+
 const toggleJobCategory = (category: string) => {
-  if (!JOB_CATEGORY_LABELS[category]) return;
+  if (!isJobCategory(category)) return;
   selectedJobCategories.value = selectedJobCategories.value.includes(category)
     ? selectedJobCategories.value.filter((entry) => entry !== category)
     : [...selectedJobCategories.value, category];
@@ -121,8 +133,12 @@ const setMaxMonthlyRent = (value: number | null) => {
   maxMonthlyRent.value = typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : null;
 };
 
+const setListingZones = (zones: string[]) => {
+  selectedListingZones.value = uniqueValidValues<ListingZoneId>(zones, isListingZone);
+};
+
 const toggleListingZone = (zone: ListingZoneId) => {
-  if (!LISTING_ZONE_OPTIONS.some((option) => option.id === zone)) return;
+  if (!isListingZone(zone)) return;
   selectedListingZones.value = selectedListingZones.value.includes(zone)
     ? selectedListingZones.value.filter((entry) => entry !== zone)
     : [...selectedListingZones.value, zone];
@@ -136,8 +152,12 @@ const isListingSourceSelected = (source: ListingSource): boolean => {
   return !selectedListingSources.value.length || selectedListingSources.value.includes(source);
 };
 
+const setListingSources = (sources: string[]) => {
+  selectedListingSources.value = uniqueValidValues<ListingSource>(sources, isListingSource);
+};
+
 const toggleListingSource = (source: ListingSource) => {
-  if (!LISTING_SOURCE_OPTIONS.some((option) => option.id === source)) return;
+  if (!isListingSource(source)) return;
   const activeSources = selectedListingSources.value.length
     ? selectedListingSources.value
     : LISTING_SOURCE_OPTIONS.map((option) => option.id);
@@ -193,12 +213,15 @@ export function useListings() {
     maxPublicationAgeDays,
     showFavoritesOnly,
     availableJobCategories,
+    setJobCategories,
     toggleJobCategory,
     clearJobCategories,
     setMaxMonthlyRent,
+    setListingZones,
     toggleListingZone,
     clearListingZones,
     isListingSourceSelected,
+    setListingSources,
     toggleListingSource,
     clearListingSources,
     setMaxPublicationAgeDays,

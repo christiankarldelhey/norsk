@@ -9,6 +9,7 @@ import MobileOptions from '../components/MobileOptions.vue';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { useListings } from '../composables/useListings';
 import { useListingSearch } from '../composables/useListingSearch';
+import { useShareableUrlState } from '../composables/useShareableUrlState';
 import { useMapStore } from '../store/mapStore';
 import { useMobile } from '../composables/useMobile';
 import { filterListingsByViewport } from '@/utils/listings';
@@ -17,6 +18,7 @@ const { isMobile } = useMobile();
 const mapStore = useMapStore();
 const { jobPostings, rentalListings } = useListings();
 const { isSearchActive, searchResults } = useListingSearch();
+useShareableUrlState();
 
 const viewportJobPostings = computed(() => filterListingsByViewport(jobPostings.value, mapStore.viewportBounds));
 const viewportRentalListings = computed(() => filterListingsByViewport(rentalListings.value, mapStore.viewportBounds));

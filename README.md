@@ -26,6 +26,33 @@ La key frontend del mapa se configura como GitHub Actions secret `VITE_CARTO_API
 
 La tabla de favoritos se crea ejecutando `supabase/favorites.sql` en el SQL Editor de Supabase. Para desarrollo local, copiar `.env.example` a `.env` y completar las dos variables de Supabase.
 
+## URLs compartibles
+
+La exploración activa se sincroniza en query params para poder compartirla. Se usa query string en lugar de rutas SPA porque GitHub Pages no reescribe rutas como `/empleo/id` hacia `index.html`.
+
+Parámetros soportados:
+
+| Parámetro | Estado |
+| --- | --- |
+| `q` | texto de Listing Search |
+| `view` | vista activa: `employment` o `rental` |
+| `categories` | categorías visibles; omitido significa ambas, `none` significa ninguna |
+| `favorites` | `1` activa “Solo favoritos” |
+| `published` | edad máxima de publicación en días calendario (`0` hoy, `2` últimos 3 días, `6` últimos 7 días) |
+| `zones` | IDs de Listing Zone separados por coma |
+| `sources` | fuentes separadas por coma (`eures`, `finn`) |
+| `jobs` | Job Categories separadas por coma |
+| `rent` | Estimated Monthly Rent máximo en NOK |
+| `listing` | ID del Listing abierto en detalle |
+
+Ejemplo:
+
+```text
+https://christiankarldelhey.github.io/norsk/?q=cocinero&view=employment&jobs=cocina_cafeteria&zones=oslo_area&listing=finn-483078851
+```
+
+La URL no incluye zoom ni viewport del mapa para evitar que cambie constantemente al navegar el mapa. Abrir un detalle crea una entrada de historial, por lo que atrás/adelante del navegador permite cerrarlo y reabrirlo; los cambios de búsqueda y filtros reemplazan la entrada actual para no generar ruido de historial.
+
 ## Datos
 
 Los datos reales importados están en:

@@ -23,6 +23,23 @@ export const useMapStore = defineStore('map', {
       this.sidebarExpanded = expanded;
       this.detailOpen = false;
     },
+    setSelectedCategory(category: ListingCategory): void {
+      this.selectedCategory = category;
+    },
+    setVisibleCategories(visibility: Record<ListingCategory, boolean>): void {
+      this.visibleCategories.employment = Boolean(visibility.employment);
+      this.visibleCategories.rental = Boolean(visibility.rental);
+
+      if (this.selectedListing && !this.visibleCategories[this.selectedListing.category]) {
+        this.clearSelectedListing();
+      }
+
+      if (!this.visibleCategories[this.selectedCategory]) {
+        if (this.visibleCategories.employment) this.selectedCategory = 'employment';
+        else if (this.visibleCategories.rental) this.selectedCategory = 'rental';
+        this.detailOpen = false;
+      }
+    },
     setSidebarExpanded(expanded: boolean): void {
       this.sidebarExpanded = expanded;
       if (!expanded) this.detailOpen = false;

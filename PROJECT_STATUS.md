@@ -44,6 +44,7 @@ Funcionalidades principales ya implementadas:
   - alquileres por Estimated Monthly Rent máximo
 - Favorite Listings sincronizados por ID en Supabase, con corazón en tarjetas y filtro "Solo favoritos".
 - Archived Favorite Listings conservados como snapshots cuando la fuente original desaparece; se muestran como no disponibles y sin acción externa activa.
+- URLs compartibles que representan búsqueda, filtros, categorías activas y Listing abierto en detalle mediante query params compatibles con GitHub Pages.
 - Listing Search basado en texto sobre título, empleador/ocupación, ubicación, categorías y descripción.
 - La búsqueda reemplazó la búsqueda anterior de lugares: ahora busca Listings existentes, no ubicaciones geográficas externas.
 - Cuando hay búsqueda activa:
@@ -122,6 +123,7 @@ Importante:
 | `src/composables/useListings.ts` | Carga, normalización, traducción, favoritos archivados y filtros de datos |
 | `src/composables/useFavorites.ts` | Cache local y sincronización remota compartida de Favorite Listings |
 | `src/composables/useListingSearch.ts` | Índice MiniSearch, debounce, ranking y estado de resultados |
+| `src/composables/useShareableUrlState.ts` | Sincronización bidireccional de búsqueda, filtros, categorías y detalle con query params |
 | `src/composables/useListingListState.ts` | Estado de scroll/expanders de listas |
 | `src/store/mapStore.ts` | Estado global de mapa, selección, sidebar, categorías visibles y viewport |
 | `src/types/norsk.ts` | Tipos del dominio |
