@@ -67,4 +67,4 @@ Los scripts guardan caché e informes en `.cache/norsk-scraper`, que no se commi
 
 La API gratuita de Gemini tiene límites estrictos por proyecto (en Flash-Lite, aproximadamente 15 requests/minuto, 250k tokens de entrada/minuto y 500 requests/día por modelo). Por eso el script usa lotes grandes, ritmo de requests controlado y reanudación por caché. Una traducción completa desde cero puede demorar bastante, pero las actualizaciones incrementales solo retraducen textos nuevos o modificados. El modelo por defecto es `gemini-3.5-flash-lite` y puede cambiarse con `GEMINI_MODEL`; si se agota la cuota diaria de un modelo, se puede reanudar desde caché con otro compatible, por ejemplo `GEMINI_MODEL=gemini-3.1-flash-lite npm run translate:listings`.
 
-El vocabulario del dominio está documentado en `CONTEXT.md`.
+El vocabulario del dominio está documentado en `CONTEXT.md`. El estado actual y el handoff del proyecto están en `PROJECT_STATUS.md`.

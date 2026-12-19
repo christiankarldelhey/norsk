@@ -1,0 +1,183 @@
+# Estado del proyecto Norsk
+
+Última actualización de este documento: 18 de diciembre de 2026.
+
+Este documento es una guía de handoff para retomar el proyecto con contexto. Para el vocabulario del dominio ver `CONTEXT.md`; para comandos y operación diaria ver `README.md`.
+
+## Dónde vive el proyecto
+
+- Repositorio canónico: <https://github.com/christiankarldelhey/norsk>
+- Producción: <https://christiankarldelhey.github.io/norsk/>
+- Branch principal: `main`
+- El proyecto viejo `youtubeproject` queda como legacy. No seguir trabajando ni pushear allí.
+- Las historias git de `youtubeproject` y `norsk` no comparten base. No intentar reconciliarlas con force-push ni cambiar el remote del repo viejo.
+
+## Estado operativo actual
+
+Al 18 de diciembre de 2026:
+
+- Al momento de escribir este handoff, antes de commitear esta documentación, `main` estaba limpio y sincronizado con `origin/main`.
+- Último commit funcional incluido en ese estado: `7cd4fd3` — `Filter sidebar listings by map viewport`.
+- Ese push ya desplegó correctamente en GitHub Pages.
+- La aplicación es completamente estática: no usa backend, base de datos ni servidor propio.
+- GitHub Actions compila `dist/` y publica en GitHub Pages en cada push a `main`.
+- `VITE_CARTO_API_KEY` está configurado como secret de GitHub Actions para el mapa.
+- `GEMINI_API_KEY` solo se usa localmente para traducir/categorizar datos. No debe exponerse en frontend ni subirse al repositorio.
+
+## Qué hace hoy la aplicación
+
+Norsk compara oportunidades de empleo y alquileres en Noruega dentro de una misma vista geográfica.
+
+Funcionalidades principales ya implementadas:
+
+- Mapa de Noruega con empleos y alquileres en la misma vista.
+- Markers diferenciados por Listing Category:
+  - empleo: azul
+  - alquiler: verde
+- Clusters coloreados según la proporción de empleos y alquileres que contienen.
+- Sidebar desktop y menú mobile para explorar Listings.
+- Toggles para mostrar u ocultar empleos/alquileres en el mapa.
+- Detalle de cada Listing con texto en español cuando existe traducción y posibilidad de volver al texto original.
+- Filtros:
+  - empleos por Job Category
+  - alquileres por Estimated Monthly Rent máximo
+- Listing Search basado en texto sobre título, empleador/ocupación, ubicación, categorías y descripción.
+- La búsqueda reemplazó la búsqueda anterior de lugares: ahora busca Listings existentes, no ubicaciones geográficas externas.
+- Cuando hay búsqueda activa:
+  - se abre el panel de resultados
+  - el mapa encuadra los Search Results
+  - los resultados respetan los toggles de Listing Category visibles
+- Cuando no hay búsqueda activa, el sidebar muestra solo los Listings dentro del viewport actual del mapa.
+
+## Datos actuales
+
+Snapshot al 18 de diciembre de 2026:
+
+| Dataset | Cantidad | Fuentes |
+| --- | ---: | --- |
+| Job Postings | 3.404 | 1.710 EURES, 1.694 FINN.no |
+| Rental Listings | 4.114 | 4.114 FINN.no |
+| Listing Translations | 7.518 | generadas/localmente cacheadas con Gemini |
+
+Precisión de ubicación:
+
+- Job Postings con Exact Location: 1.200 de 3.404
+- Rental Listings con Exact Location: 3.815 de 4.114
+
+Frescura de datos:
+
+- Los datos fueron actualizados por última vez alrededor del 14 de diciembre de 2026.
+- Las fechas de publicación llegan hasta el 13 de diciembre de 2026.
+- Al 18 de diciembre de 2026 hay 555 Job Postings con `expiresAt` ya vencido: 326 de FINN.no y 229 de EURES.
+- Por eso, la primera tarea operativa al retomar debería ser correr una actualización de datos.
+
+## Pipeline de datos
+
+El pipeline manual recomendado es:
+
+```bash
+npm run update:listings
+```
+
+Ejecuta en orden:
+
+1. EURES + alquileres FINN.no
+2. empleos FINN.no
+3. limpieza de Listings expirados
+4. traducción/categorización incremental con Gemini
+5. validación de integridad
+6. commit y push de los tres JSON de datos si todo salió bien
+
+Importante:
+
+- El comando puede commitear y pushear automáticamente. Para probar sin escribir git usar `--no-commit` o `--no-push`.
+- Solo commitea estos archivos:
+  - `src/data/job-postings.json`
+  - `src/data/rental-listings.json`
+  - `src/data/listing-translations.json`
+- Si hay archivos staged ajenos a esos JSON, se detiene para no mezclar trabajo manual con datos generados.
+- `.cache/norsk-scraper` contiene caché e informes locales y no se commitea.
+- La traducción es incremental gracias al hash del Original Listing Text.
+- Gemini tiene límites estrictos de requests/tokens/día. El script usa lotes, ritmo controlado y caché para reanudar.
+
+## Arquitectura principal
+
+| Archivo/carpeta | Responsabilidad |
+| --- | --- |
+| `src/views/Main.vue` | Composición principal: mapa, sidebar, mobile menu, búsqueda y coordinación de viewport |
+| `src/components/WorldMap.vue` | Leaflet, markers, clusters, popups, viewport bounds y navegación `flyTo` |
+| `src/components/NorskSidebar.vue` | Sidebar desktop: tabs, visibilidad de categorías, resultados, listas y detalle |
+| `src/components/MobileMenu.vue` | Experiencia mobile del listado |
+| `src/components/ListingDetail.vue` | Detalle desktop de un Listing |
+| `src/components/MobileListingDetail.vue` | Detalle mobile de un Listing |
+| `src/components/SearchBar.vue` | Entrada de texto para Listing Search |
+| `src/components/SearchResultsList.vue` | Lista de Search Results |
+| `src/components/ListingList.vue` | Lista scroleable de Listings por categoría |
+| `src/components/ListingFilters.vue` | Filtros por Job Category y Estimated Monthly Rent |
+| `src/composables/useListings.ts` | Carga, normalización, traducción y filtros de datos |
+| `src/composables/useListingSearch.ts` | Índice MiniSearch, debounce, ranking y estado de resultados |
+| `src/composables/useListingListState.ts` | Estado de scroll/expanders de listas |
+| `src/store/mapStore.ts` | Estado global de mapa, selección, sidebar, categorías visibles y viewport |
+| `src/types/norsk.ts` | Tipos del dominio |
+| `src/utils/listings.ts` | Normalización y helpers de Listings |
+| `src/data/*.json` | Datos estáticos publicados con la app |
+| `scripts/*.mjs` | Importación, limpieza, traducción, validación y publicación de datos |
+| `.github/workflows/deploy.yml` | Build y deploy a GitHub Pages |
+
+## Decisiones y restricciones importantes
+
+- La app es estática a propósito. La frescura de datos depende de correr el pipeline y publicar nuevos JSON, no de una API runtime.
+- `CONTEXT.md` es solamente glosario de dominio. No usarlo como spec, notas de implementación ni lista de pendientes.
+- Las EURES-Linked FINN Job Postings conservan `euresId` como provenance. No tratarlas como duplicados independientes de FINN.
+- No hay framework de tests unitarios configurado actualmente. Verificación principal:
+  - `npm run build`
+  - `npm run validate:listings`
+- El mapa renderiza miles de markers. Leaflet marker clustering y carga por chunks ya mitigan performance, pero cualquier cambio en markers/listas debería probarse con datasets reales completos.
+- Muchas Job Postings tienen Approximate Location. No asumir precisión exacta al calcular distancias o rankings geográficos.
+- La interfaz usa español como idioma principal; también existe inglés en `src/locales/en.ts`.
+
+## Dónde quedamos
+
+Los últimos hitos fueron:
+
+1. Se creó una versión productiva estática de Norsk.
+2. Se configuró deploy automático a GitHub Pages.
+3. Se incorporaron datos reales de EURES/FINN.no y traducciones/categorías con Gemini.
+4. Se reemplazó la búsqueda de lugares por Listing Search sobre los datos reales.
+5. Se ajustó la experiencia de resultados: sidebar, encuadre del mapa y respeto de categorías visibles.
+6. Se filtraron las listas del sidebar según el viewport visible del mapa.
+7. Se pusheó `main` y el deploy de producción quedó en verde.
+
+## Próximos pasos sugeridos
+
+Orden recomendado al retomar:
+
+1. Ejecutar `npm install` si el entorno es nuevo.
+2. Verificar compilación con `npm run build`.
+3. Actualizar datos con `npm run update:listings`.
+   - Requiere `GEMINI_API_KEY` disponible localmente si hay textos nuevos que traducir.
+4. Revisar el commit automático de datos y confirmar que GitHub Pages vuelva a desplegar en verde.
+5. Recién después continuar con producto/UX.
+
+Posibles líneas de producto abiertas, aún no decididas:
+
+- Mejorar la comparación geográfica entre empleo y costo de alquiler, por ejemplo con agregados por ciudad/municipio/región.
+- Automatizar la actualización de datos con un workflow programado, evaluando límites de Gemini y confiabilidad de scraping.
+- Agregar infraestructura de tests, especialmente para normalización, búsqueda, filtros y pipeline de datos.
+- Seguir refinando relevancia de Listing Search y performance con miles de markers.
+- Mejorar visualización de salarios, Estimated Monthly Rent y trade-offs por zona.
+
+## Comandos rápidos para retomar
+
+```bash
+git status
+npm install
+npm run build
+npm run dev
+```
+
+Para actualizar datos:
+
+```bash
+npm run update:listings
+```
