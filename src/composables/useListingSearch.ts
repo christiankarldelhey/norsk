@@ -1,7 +1,7 @@
 import { computed, shallowRef, watch, type ComputedRef } from 'vue';
 import MiniSearch, { type SearchResult } from 'minisearch';
 import type { JobPosting, NorskListing, RentalListing } from '@/types/norsk';
-import { getJobCategoryLabel } from '@/utils/listings';
+import { getJobCategoryLabel, matchesListingSourceSelection } from '@/utils/listings';
 import { useListings } from './useListings';
 import { useFavorites } from './useFavorites';
 import { useMapStore } from '../store/mapStore';
@@ -130,7 +130,7 @@ const initializeListingSearch = () => {
   initialized = true;
 
   const mapStore = useMapStore();
-  const { allJobPostings, allRentalListings } = useListings();
+  const { allJobPostings, allRentalListings, selectedListingSources } = useListings();
   const { isFavorite } = useFavorites();
 
   const searchDocuments = computed<SearchDocument[]>(() => {
@@ -175,7 +175,10 @@ const initializeListingSearch = () => {
     const results = searchIndex.value.search(activeQuery.value);
     const scopedResults = results.filter((result) => {
       const listing = listingById.value.get(String(result.id));
-      return Boolean(listing && mapStore.visibleCategories[listing.category] && (!listing.unavailable || isFavorite(listing.id)));
+      return Boolean(listing
+        && mapStore.visibleCategories[listing.category]
+        && (!listing.unavailable || isFavorite(listing.id))
+        && matchesListingSourceSelection(listing, selectedListingSources.value));
     });
     return sortSearchResults(scopedResults, listingById.value);
   });

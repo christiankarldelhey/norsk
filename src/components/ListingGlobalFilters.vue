@@ -3,6 +3,8 @@ import { computed, useId } from 'vue';
 import { CalendarDays, ChevronDown, Heart, MapPin, Newspaper } from 'lucide-vue-next';
 import type { ListingCategory, ListingSource, NorskListing } from '@/types/norsk';
 import {
+  DEFAULT_ACTIVE_LISTING_SOURCES,
+  OPT_IN_LISTING_SOURCES,
   LISTING_SOURCE_OPTIONS,
   LISTING_ZONE_OPTIONS,
   PUBLICATION_WINDOW_OPTIONS,
@@ -73,7 +75,7 @@ const matchesZoneCountScope = (listing: NorskListing): boolean => {
 
 const matchesSourceCountScope = (listing: NorskListing): boolean => {
   return matchesListingZoneSelection(listing, selectedListingZones.value)
-    && matchesPublicationWindow(listing.publishedAt, maxPublicationAgeDays.value)
+    && (OPT_IN_LISTING_SOURCES.has(listing.source) || matchesPublicationWindow(listing.publishedAt, maxPublicationAgeDays.value))
     && matchesCategorySpecificFilter(listing)
     && matchesFavoriteSelection(listing);
 };
@@ -145,7 +147,7 @@ const publicationButtonClass = (days: number | null): string => {
 };
 
 const activeSourceCount = computed(() => {
-  return selectedListingSources.value.length || LISTING_SOURCE_OPTIONS.length;
+  return selectedListingSources.value.length || DEFAULT_ACTIVE_LISTING_SOURCES.length;
 });
 
 const isOnlyActiveSource = (source: ListingSource): boolean => {

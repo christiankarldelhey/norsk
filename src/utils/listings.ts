@@ -1,6 +1,6 @@
 import type { JobPosting, ListingSource, ListingTranslations, ListingZoneId, MapViewportBounds, NorskListing, RentalListing } from '@/types/norsk';
 
-const validSources = new Set(['eures', 'finn', 'airbnb', 'other']);
+const validSources = new Set(['eures', 'finn', 'airbnb', 'marcos_perren', 'other']);
 
 export const JOB_CATEGORY_LABELS: Record<string, string> = {
   limpieza: 'Limpieza',
@@ -45,7 +45,14 @@ export const LISTING_ZONE_OPTIONS: Array<{ id: ListingZoneId; label: string }> =
 export const LISTING_SOURCE_OPTIONS: Array<{ id: ListingSource; label: string }> = [
   { id: 'eures', label: 'EURES' },
   { id: 'finn', label: 'FINN.no' },
+  { id: 'marcos_perren', label: 'Marcos Perren' },
 ];
+
+// Opt-in sources are hidden unless explicitly selected in the source filter.
+export const OPT_IN_LISTING_SOURCES = new Set<ListingSource>(['marcos_perren']);
+export const DEFAULT_ACTIVE_LISTING_SOURCES: ListingSource[] = LISTING_SOURCE_OPTIONS
+  .map((option) => option.id)
+  .filter((id) => !OPT_IN_LISTING_SOURCES.has(id));
 
 const lofotenMunicipalities = new Set(['vågan', 'vestvågøy', 'flakstad', 'moskenes', 'røst', 'værøy']);
 const lofotenPlaces = new Set([
@@ -102,6 +109,7 @@ export const matchesListingZoneSelection = (listing: NorskListing, selectedZones
 };
 
 export const matchesListingSourceSelection = (listing: NorskListing, selectedSources: ListingSource[]): boolean => {
+  if (OPT_IN_LISTING_SOURCES.has(listing.source)) return selectedSources.includes(listing.source);
   return !selectedSources.length || selectedSources.includes(listing.source);
 };
 
@@ -247,6 +255,7 @@ export const getSourceLabel = (source: NorskListing['source']): string => {
     eures: 'EURES',
     finn: 'FINN.no',
     airbnb: 'Airbnb',
+    marcos_perren: 'Marcos Perren',
     other: 'Otra fuente',
   };
   return labels[source];
@@ -312,4 +321,82 @@ export const isListingInViewport = (listing: NorskListing, bounds: MapViewportBo
 export const filterListingsByViewport = <T extends NorskListing>(listings: T[], bounds: MapViewportBounds | null): T[] => {
   if (!bounds) return listings;
   return listings.filter((listing) => isListingInViewport(listing, bounds));
+};
+
+const normalizeEmployerName = (value?: string): string => {
+  return (value || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9æøå\s]/g, ' ')
+    .split(/\s+/)
+    .filter((token) => token && !['as', 'asa', 'ab', 'da', 'ans', 'ks', 'sa', 'ba', 'hf', 'kf', 'aas', 'drift', 'norge', 'norway'].includes(token))
+    .join(' ')
+    .trim();
+};
+
+const employerNamesMatch = (leadName: string, offerName: string): boolean => {
+  if (!leadName || !offerName) return false;
+  if (leadName === offerName) return true;
+  const shorter = leadName.length <= offerName.length ? leadName : offerName;
+  const longer = leadName.length <= offerName.length ? offerName : leadName;
+  return shorter.length >= 5 && longer.includes(shorter);
+};
+
+const COVERAGE_RADIUS_KM = 30;
+
+export interface LeadOfferCandidate {
+  id: string;
+  employer?: string;
+  latitude: number;
+  longitude: number;
+}
+
+/**
+ * Finds the active advertised Job Posting covering an Employer Lead, if any.
+ * A cover requires a similar employer name within the same labor area, so
+ * chain employers in different cities do not cross-cover.
+ */
+export const findCoveringOffer = <T extends LeadOfferCandidate>(
+  lead: LeadOfferCandidate,
+  offers: T[],
+): T | null => {
+  const leadName = normalizeEmployerName(lead.employer);
+  if (!leadName) return null;
+  for (const offer of offers) {
+    const offerName = normalizeEmployerName(offer.employer);
+    if (!employerNamesMatch(leadName, offerName)) continue;
+    const distance = distanceKm([lead.latitude, lead.longitude], [offer.latitude, offer.longitude]);
+    if (distance <= COVERAGE_RADIUS_KM) return offer;
+  }
+  return null;
+};
+
+const escapeHtmlText = (value: string): string => {
+  const entities: Record<string, string> = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  };
+  return value.replace(/[&<>"']/g, (character) => entities[character] || character);
+};
+
+/**
+ * Escapes text for HTML rendering and converts emails and URLs into anchors.
+ * Emails become mailto: links; URLs open in a new tab.
+ */
+export const linkifyTextToHtml = (text: string): string => {
+  const escaped = escapeHtmlText(text);
+  const pattern = /(https?:\/\/[^\s<]+|www\.[^\s<]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/g;
+  return escaped.replace(pattern, (match) => {
+    const trailing = match.match(/[.,;:!?)\]]+$/)?.[0] || '';
+    const core = match.slice(0, match.length - trailing.length);
+    if (core.includes('@') && !core.startsWith('http')) {
+      return `<a href="mailto:${core}" class="font-medium text-blue-700 underline decoration-blue-300 underline-offset-2 hover:text-blue-900">${core}</a>${trailing}`;
+    }
+    const href = core.startsWith('http') ? core : `https://${core}`;
+    return `<a href="${href}" target="_blank" rel="noopener noreferrer" class="font-medium text-blue-700 underline decoration-blue-300 underline-offset-2 hover:text-blue-900">${core}</a>${trailing}`;
+  });
 };

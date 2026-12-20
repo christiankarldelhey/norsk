@@ -40,7 +40,7 @@ Parámetros soportados:
 | `favorites` | `1` activa “Solo favoritos” |
 | `published` | edad máxima de publicación en días calendario (`0` hoy, `2` últimos 3 días, `6` últimos 7 días) |
 | `zones` | IDs de Listing Zone separados por coma |
-| `sources` | fuentes separadas por coma (`eures`, `finn`) |
+| `sources` | fuentes separadas por coma (`eures`, `finn`, `marcos_perren`) |
 | `jobs` | Job Categories separadas por coma |
 | `rent` | Estimated Monthly Rent máximo en NOK |
 | `listing` | ID del Listing abierto en detalle |
@@ -57,7 +57,7 @@ La URL no incluye zoom ni viewport del mapa para evitar que cambie constantement
 
 Los datos reales importados están en:
 
-- `src/data/job-postings.json`: empleos de EURES y FINN.no en su idioma original.
+- `src/data/job-postings.json`: empleos de EURES y FINN.no en su idioma original, más los Employer Leads de la fuente Marcos Perren (contactos de prospección, no ofertas publicadas; ocultos salvo que se active explícitamente esa fuente en el filtro).
 - `src/data/rental-listings.json`: alquileres de FINN.no en su idioma original.
 - `src/data/listing-translations.json`: presentación en español, categorías de empleo y hash del texto original.
 - `src/data/favorite-listings-archive.json`: snapshots de Favorite Listings preservados aunque el anuncio original desaparezca.

@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import type { NorskListing } from '@/types/norsk';
 import { useFavorites } from '../composables/useFavorites';
+import { useListings } from '../composables/useListings';
+import { useMapStore } from '../store/mapStore';
 import {
   formatDate,
   formatEmploymentTerm,
@@ -14,6 +16,7 @@ import {
   getListingPlace,
   getRentalPriceLabel,
   getSourceLabel,
+  linkifyTextToHtml,
 } from '@/utils/listings';
 
 const props = defineProps<{
@@ -29,6 +32,8 @@ const rental = computed(() => props.listing.category === 'rental' ? props.listin
 const heroImage = computed(() => props.listing.imageUrl || rental.value?.images?.[0]);
 const showOriginal = shallowRef(false);
 const { isFavorite, toggleFavorite } = useFavorites();
+const { getCoveringOffer } = useListings();
+const mapStore = useMapStore();
 
 const isListingFavorite = computed(() => isFavorite(props.listing.id));
 const favoriteButtonLabel = computed(() => isListingFavorite.value ? 'Guardado en favoritos' : 'Guardar en favoritos');
@@ -54,6 +59,12 @@ const hasTranslation = computed(() => Boolean(
 ));
 const displayTitle = computed(() => showOriginal.value && props.listing.originalTitle ? props.listing.originalTitle : props.listing.title);
 const displayDescription = computed(() => showOriginal.value && props.listing.originalDescription ? props.listing.originalDescription : props.listing.description);
+const displayDescriptionHtml = computed(() => linkifyTextToHtml(displayDescription.value));
+const isEmployerLead = computed(() => props.listing.source === 'marcos_perren');
+const coveringOffer = computed(() => isEmployerLead.value ? getCoveringOffer(props.listing.id) : undefined);
+const openCoveringOffer = () => {
+  if (coveringOffer.value) mapStore.selectListing(coveringOffer.value, true);
+};
 const displayOccupation = computed(() => {
   if (!job.value) return '';
   return showOriginal.value && job.value.originalOccupation ? job.value.originalOccupation : job.value.occupation;
@@ -131,9 +142,21 @@ const salaryLabel = computed(() => {
         Este anuncio ya no está disponible en la fuente original. Conservamos la información guardada porque está en favoritos.
       </div>
 
+      <div v-if="isEmployerLead" class="rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs leading-relaxed text-blue-900">
+        Este no es un anuncio de empleo publicado: es un contacto de prospección para enviar tu CV directamente.
+      </div>
+
+      <div v-if="coveringOffer" class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+        <p class="font-semibold">Este empleador tiene una oferta activa publicada.</p>
+        <p class="mt-1">Te conviene aplicar por el canal oficial además de escribir directamente.</p>
+        <button type="button" class="mt-2 font-bold underline decoration-amber-400 underline-offset-2 hover:text-amber-950" @click="openCoveringOffer">
+          Ver la oferta: {{ coveringOffer.title }}
+        </button>
+      </div>
+
       <section>
         <h3 class="mb-2 text-xs font-bold uppercase tracking-wide text-gray-500">Descripción</h3>
-        <p class="whitespace-pre-line text-sm leading-relaxed text-gray-700">{{ displayDescription }}</p>
+        <p class="whitespace-pre-line text-sm leading-relaxed text-gray-700" v-html="displayDescriptionHtml"></p>
       </section>
 
       <Separator />
@@ -235,7 +258,7 @@ const salaryLabel = computed(() => {
         </Button>
         <Button v-else as-child class="h-10 bg-accent px-3 text-xs font-semibold text-white hover:bg-accent/90">
           <a :href="listing.sourceUrl" target="_blank" rel="noopener noreferrer">
-            Ver anuncio original <ExternalLink class="ml-1.5 h-4 w-4" />
+            {{ isEmployerLead ? 'Ver sitio web' : 'Ver anuncio original' }} <ExternalLink class="ml-1.5 h-4 w-4" />
           </a>
         </Button>
       </div>

@@ -53,6 +53,15 @@ Funcionalidades principales ya implementadas:
   - los resultados respetan los toggles de Listing Category visibles
 - Cuando no hay búsqueda activa, el sidebar muestra solo los Listings dentro del viewport actual del mapa.
 
+- Employer Leads de la fuente Marcos Perren (importados el 20 de diciembre de 2026):
+  - 1.112 contactos de prospección en 6 regiones (Oslo, Bergen, Tromsø, Lofoten, Fiordos del Oeste y Norte Ártico), relevados por rubro (cocina, mozo, barista, pastelería, housekeeping, recepción, turismo y warehouse).
+  - No son ofertas publicadas: son empleadores potenciales para enviar CV en frío, con email clicable (`mailto:`) y sitio web en la descripción.
+  - Ocultos por defecto; solo aparecen al activar explícitamente la fuente Marcos Perren en el filtro de fuentes, y la búsqueda de texto también respeta esa visibilidad.
+  - Marcador celeste (azul de empleo más claro) en el mapa.
+  - Cuando un contacto coincide con un Job Posting activo del mismo empleador (matching por nombre normalizado dentro de 30 km), la oferta manda: el contacto se muestra atenuado y su detalle enlaza a la oferta activa; al expirar la oferta, el contacto queda como respaldo permanente.
+  - No expiran ni dependen de traducción externa (su idioma original ya es español) y el filtro de fecha de publicación no los oculta.
+  - La importación fue puntual desde planillas CSV externas; no hay pipeline automático de actualización para esta fuente.
+
 ## Datos actuales
 
 Snapshot al 18 de diciembre de 2026:

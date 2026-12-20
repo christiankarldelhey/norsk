@@ -1,5 +1,5 @@
 export type ListingCategory = 'employment' | 'rental';
-export type ListingSource = 'eures' | 'finn' | 'airbnb' | 'other';
+export type ListingSource = 'eures' | 'finn' | 'airbnb' | 'marcos_perren' | 'other';
 export type ListingZoneId =
   | 'oslo_area'
   | 'bergen_area'

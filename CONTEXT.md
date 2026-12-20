@@ -5,7 +5,7 @@ Norsk helps a household evaluate where in Norway to live by comparing employment
 ## Language
 
 **Listing**:
-A map-visible opportunity that can be inspected in the sidebar. A Listing is either a Job Posting or a Rental Listing.
+A map-visible opportunity that can be inspected in the sidebar. A Listing is either a Job Posting, a Rental Listing, or an Employer Lead.
 _Avoid_: pin, marker, result, video
 
 **Listing Category**:
@@ -37,8 +37,12 @@ A concrete housing rental opportunity advertised for a location in Norway.
 _Avoid_: rental, accommodation, property, housing ad
 
 **Listing Source**:
-The original publication channel of a Listing: EURES, FINN.no, Airbnb, or another channel.
+The original publication channel of a Listing: EURES, FINN.no, Airbnb, Marcos Perren, or another channel.
 _Avoid_: provider, API, feed
+
+**Employer Lead**:
+A potential employer contact used for direct prospecting, originating from the Marcos Perren Listing Source. An Employer Lead belongs to the employment Listing Category but is not a Job Posting: no vacancy has been advertised and the employer may not be hiring. Employer Leads are hidden unless the Marcos Perren Listing Source is explicitly selected. When a Job Posting refers to the same employer, the Job Posting takes precedence and the Employer Lead is presented as secondary context for as long as the Job Posting is active.
+_Avoid_: cold contact, prospect pin, lead listing
 
 **Job Category**:
 The role-based classification of a Job Posting, such as cleaning, kitchen work, waiting tables, sales, logistics, care work, or construction. It describes the work the person would perform and is distinct from the employer's industry and from the top-level Listing Category.

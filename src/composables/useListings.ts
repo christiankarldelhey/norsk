@@ -6,10 +6,13 @@ import favoriteListingsArchiveUrl from '@/data/favorite-listings-archive.json?ur
 import type { JobPosting, ListingSource, ListingTranslations, ListingZoneId, NorskListing, RentalListing } from '@/types/norsk';
 import { useFavorites } from './useFavorites';
 import {
+  DEFAULT_ACTIVE_LISTING_SOURCES,
   JOB_CATEGORY_LABELS,
+  OPT_IN_LISTING_SOURCES,
   LISTING_SOURCE_OPTIONS,
   LISTING_ZONE_OPTIONS,
   applyListingTranslations,
+  findCoveringOffer,
   getJobCategoryLabel,
   matchesListingSourceSelection,
   matchesListingZoneSelection,
@@ -74,6 +77,7 @@ const matchesSharedListingFilters = (listing: NorskListing): boolean => {
   if (showFavoritesOnly.value && !isFavorite(listing.id)) return false;
   if (!matchesListingZoneSelection(listing, selectedListingZones.value)) return false;
   if (!matchesListingSourceSelection(listing, selectedListingSources.value)) return false;
+  if (OPT_IN_LISTING_SOURCES.has(listing.source)) return true;
   return matchesPublicationWindow(listing.publishedAt, maxPublicationAgeDays.value);
 };
 
@@ -149,7 +153,8 @@ const clearListingZones = () => {
 };
 
 const isListingSourceSelected = (source: ListingSource): boolean => {
-  return !selectedListingSources.value.length || selectedListingSources.value.includes(source);
+  if (!selectedListingSources.value.length) return DEFAULT_ACTIVE_LISTING_SOURCES.includes(source);
+  return selectedListingSources.value.includes(source);
 };
 
 const setListingSources = (sources: string[]) => {
@@ -160,16 +165,21 @@ const toggleListingSource = (source: ListingSource) => {
   if (!isListingSource(source)) return;
   const activeSources = selectedListingSources.value.length
     ? selectedListingSources.value
-    : LISTING_SOURCE_OPTIONS.map((option) => option.id);
+    : DEFAULT_ACTIVE_LISTING_SOURCES;
+
+  const sameSelection = (left: ListingSource[], right: ListingSource[]): boolean => {
+    return left.length === right.length && left.every((entry) => right.includes(entry));
+  };
 
   if (!activeSources.includes(source)) {
     const nextSources = [...activeSources, source];
-    selectedListingSources.value = nextSources.length === LISTING_SOURCE_OPTIONS.length ? [] : nextSources;
+    selectedListingSources.value = sameSelection(nextSources, DEFAULT_ACTIVE_LISTING_SOURCES) ? [] : nextSources;
     return;
   }
 
   if (activeSources.length === 1) return;
-  selectedListingSources.value = activeSources.filter((entry) => entry !== source);
+  const nextSources = activeSources.filter((entry) => entry !== source);
+  selectedListingSources.value = sameSelection(nextSources, DEFAULT_ACTIVE_LISTING_SOURCES) ? [] : nextSources;
 };
 
 const clearListingSources = () => {
@@ -195,6 +205,38 @@ const clearListingFilters = () => {
   selectedListingSources.value = [];
   maxPublicationAgeDays.value = null;
   showFavoritesOnly.value = false;
+};
+
+const leadCoverage = computed<Map<string, string>>(() => {
+  const coverage = new Map<string, string>();
+  const jobs = allJobPostings.value;
+  const offers = jobs
+    .filter((job) => job.source !== 'marcos_perren' && !job.unavailable)
+    .map((job) => ({
+      id: job.id,
+      employer: job.employer,
+      latitude: job.location.latitude,
+      longitude: job.location.longitude,
+    }));
+  if (!offers.length) return coverage;
+  for (const lead of jobs) {
+    if (lead.source !== 'marcos_perren' || lead.unavailable) continue;
+    const covering = findCoveringOffer({
+      id: lead.id,
+      employer: lead.employer,
+      latitude: lead.location.latitude,
+      longitude: lead.location.longitude,
+    }, offers);
+    if (covering) coverage.set(lead.id, covering.id);
+  }
+  return coverage;
+});
+
+const getCoveringOfferId = (leadId: string): string | undefined => leadCoverage.value.get(leadId);
+
+const getCoveringOffer = (leadId: string): JobPosting | undefined => {
+  const offerId = leadCoverage.value.get(leadId);
+  return offerId ? allJobPostings.value.find((job) => job.id === offerId) : undefined;
 };
 
 export function useListings() {
@@ -228,5 +270,8 @@ export function useListings() {
     clearPublicationWindow,
     setShowFavoritesOnly,
     clearListingFilters,
+    leadCoverage,
+    getCoveringOfferId,
+    getCoveringOffer,
   };
 }

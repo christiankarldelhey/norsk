@@ -18,7 +18,7 @@ const props = defineProps<{
 const { isMobile } = useMobile();
 const mapStore = useMapStore();
 const { initializeLeaflet, mapsList } = useMap();
-const { listingsLoading } = useListings();
+const { listingsLoading, leadCoverage } = useListings();
 const mapRef = useTemplateRef<any>('mapRef');
 const mapReady = computed(() => mapStore.center.length === 2);
 const isReady = computed(() => mapReady.value);
@@ -36,13 +36,23 @@ const markerIcons = {
   },
 };
 
+const MARCOS_PERREN_COLOR = '#7aa7f0';
+const MARCOS_PERREN_SELECTED_COLOR = '#60a5fa';
+
 const getMarkerIcon = (listing: NorskListing, selected = false): L.Icon<L.IconOptions> => {
   const config = markerIcons[listing.category];
   const size = selected ? 38 : 32;
-  const color = listing.unavailable ? '#64748b' : selected ? config.selectedColor : config.color;
+  const isLead = listing.source === 'marcos_perren';
+  const covered = isLead && leadCoverage.value.has(listing.id);
+  const color = listing.unavailable
+    ? '#64748b'
+    : isLead
+      ? (selected ? MARCOS_PERREN_SELECTED_COLOR : MARCOS_PERREN_COLOR)
+      : selected ? config.selectedColor : config.color;
+  const opacity = covered && !selected ? 0.45 : 1;
 
   return L.divIcon({
-    html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:${color};border:3px solid white;box-shadow:0 8px 20px rgba(15,23,42,.28);display:flex;align-items:center;justify-content:center;transform:translateZ(0);">${config.svg}</div>`,
+    html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:${color};border:3px solid white;box-shadow:0 8px 20px rgba(15,23,42,.28);display:flex;align-items:center;justify-content:center;transform:translateZ(0);opacity:${opacity};">${config.svg}</div>`,
     className: 'norsk-marker',
     iconSize: [size, size],
     iconAnchor: [size / 2, size],
@@ -52,7 +62,11 @@ const getMarkerIcon = (listing: NorskListing, selected = false): L.Icon<L.IconOp
 
 const getDetailMarkerIcon = (listing: NorskListing): L.DivIcon => {
   const config = markerIcons[listing.category];
-  const color = listing.unavailable ? '#64748b' : config.selectedColor;
+  const color = listing.unavailable
+    ? '#64748b'
+    : listing.source === 'marcos_perren'
+      ? MARCOS_PERREN_SELECTED_COLOR
+      : config.selectedColor;
   const size = 64;
 
   return L.divIcon({
