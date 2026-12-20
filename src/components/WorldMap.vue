@@ -50,6 +50,19 @@ const getMarkerIcon = (listing: NorskListing, selected = false): L.Icon<L.IconOp
   }) as unknown as L.Icon<L.IconOptions>;
 };
 
+const getDetailMarkerIcon = (listing: NorskListing): L.DivIcon => {
+  const config = markerIcons[listing.category];
+  const color = listing.unavailable ? '#64748b' : config.selectedColor;
+  const size = 64;
+
+  return L.divIcon({
+    html: `<div class="norsk-detail-marker" style="--marker-color:${color};width:${size}px;height:${size}px;"><span class="norsk-detail-marker-pulse"></span><span class="norsk-detail-marker-core">${config.svg}</span></div>`,
+    className: 'norsk-marker norsk-detail-marker-icon',
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+  });
+};
+
 const createClusterIcon = (cluster: any): L.DivIcon => {
   const childMarkers = cluster.getAllChildMarkers() as L.Marker[];
   const total = cluster.getChildCount();
@@ -74,6 +87,8 @@ const createClusterIcon = (cluster: any): L.DivIcon => {
 };
 
 let clusterLayer: any = null;
+let detailHighlightMarker: L.Marker | null = null;
+let focusDetailTimeout: ReturnType<typeof setTimeout> | undefined;
 const markersById = new Map<string, L.Marker>();
 const markerCacheById = new Map<string, L.Marker>();
 
@@ -151,6 +166,91 @@ const renderListings = () => {
   });
 
   clusterLayer.addLayers(markers);
+  syncSelectedMarkerVisibility();
+};
+
+const isDetailViewOpen = (): boolean => {
+  return Boolean(mapStore.selectedListing && (mapStore.detailOpen || mapStore.mobileDetailOpen));
+};
+
+const syncSelectedMarkerVisibility = () => {
+  const selectedId = mapStore.selectedListing?.id;
+  const hideSelected = Boolean(selectedId && isDetailViewOpen());
+  markersById.forEach((marker, id) => {
+    marker.setOpacity(hideSelected && id === selectedId ? 0 : 1);
+  });
+};
+
+const removeDetailHighlight = () => {
+  const map = mapRef.value?.leafletObject;
+  if (map && detailHighlightMarker) map.removeLayer(detailHighlightMarker);
+  detailHighlightMarker = null;
+};
+
+const syncDetailHighlight = () => {
+  const map = mapRef.value?.leafletObject;
+  if (!map) return;
+
+  const listing = mapStore.selectedListing;
+  if (!listing || !isDetailViewOpen()) {
+    removeDetailHighlight();
+    return;
+  }
+
+  const position = getListingPosition(listing);
+  if (!detailHighlightMarker) {
+    detailHighlightMarker = L.marker(position, {
+      icon: getDetailMarkerIcon(listing),
+      interactive: false,
+      keyboard: false,
+      zIndexOffset: 2500,
+    });
+  } else {
+    detailHighlightMarker.setLatLng(position);
+    detailHighlightMarker.setIcon(getDetailMarkerIcon(listing));
+  }
+
+  if (!map.hasLayer(detailHighlightMarker)) detailHighlightMarker.addTo(map);
+};
+
+const getDetailFocusZoom = (listing: NorskListing, currentZoom: number): number => {
+  const targetZoom = listing.location.precision === 'exact' ? 12 : 10;
+  return Math.max(currentZoom, targetZoom);
+};
+
+const getDetailFocusCenter = (map: L.Map, listing: NorskListing, zoom: number): L.LatLngExpression => {
+  const position = getListingPosition(listing);
+  if (!isMobile.value) return position;
+
+  const latLng = L.latLng(position);
+  const mapSize = map.getSize();
+  const desiredMarkerY = Math.min(118, Math.max(72, mapSize.y * 0.13));
+  const markerPoint = map.project(latLng, zoom);
+  const centerPoint = markerPoint.add(L.point(0, mapSize.y / 2 - desiredMarkerY));
+  return map.unproject(centerPoint, zoom);
+};
+
+const focusDetailListing = (listing: NorskListing) => {
+  const map = mapRef.value?.leafletObject;
+  if (!map) return;
+
+  const targetZoom = getDetailFocusZoom(listing, map.getZoom());
+  const targetCenter = getDetailFocusCenter(map, listing, targetZoom);
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  map.flyTo(targetCenter, targetZoom, {
+    animate: !reduceMotion,
+    duration: 1.15,
+    easeLinearity: 0.1,
+  });
+};
+
+const scheduleDetailFocus = (listing: NorskListing) => {
+  if (focusDetailTimeout) clearTimeout(focusDetailTimeout);
+  focusDetailTimeout = setTimeout(() => {
+    if (mapStore.selectedListing?.id !== listing.id || !isDetailViewOpen()) return;
+    focusDetailListing(listing);
+  }, 90);
 };
 
 const updateMapViewState = () => {
@@ -204,6 +304,8 @@ const onMapReady = () => {
   renderListings();
   updateMapViewState();
   if (mapStore.flyToTarget) applyFlyToTarget(mapStore.flyToTarget);
+  syncDetailHighlight();
+  if (mapStore.selectedListing && isDetailViewOpen()) scheduleDetailFocus(mapStore.selectedListing);
 };
 
 const openListingDetails = (listing: NorskListing) => {
@@ -237,7 +339,18 @@ watch(
       const selectedMarker = markersById.get(selected.id);
       selectedMarker?.setIcon(getMarkerIcon(selected, true));
     }
+    syncSelectedMarkerVisibility();
   }
+);
+
+watch(
+  () => [mapStore.selectedListing, mapStore.detailOpen, mapStore.mobileDetailOpen] as const,
+  ([listing, detailOpen, mobileDetailOpen]) => {
+    syncDetailHighlight();
+    syncSelectedMarkerVisibility();
+    if (listing && (detailOpen || mobileDetailOpen)) scheduleDetailFocus(listing);
+  },
+  { flush: 'post' }
 );
 
 watch(
@@ -263,8 +376,10 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  if (focusDetailTimeout) clearTimeout(focusDetailTimeout);
   const map = mapRef.value?.leafletObject;
   if (map && clusterLayer) map.removeLayer(clusterLayer);
+  removeDetailHighlight();
   clusterLayer = null;
   markersById.clear();
   markerCacheById.clear();
@@ -318,5 +433,68 @@ onBeforeUnmount(() => {
 :deep(.norsk-marker) {
   background: transparent;
   border: 0;
+}
+
+:deep(.norsk-detail-marker) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+:deep(.norsk-detail-marker-pulse) {
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--marker-color);
+  border-radius: 9999px;
+  opacity: 0;
+  animation: norsk-detail-marker-pulse 1.8s ease-out infinite;
+}
+
+:deep(.norsk-detail-marker-core) {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 46px;
+  height: 46px;
+  align-items: center;
+  justify-content: center;
+  border: 4px solid white;
+  border-radius: 9999px;
+  background: var(--marker-color);
+  box-shadow:
+    0 14px 32px rgba(15, 23, 42, 0.34),
+    0 0 0 5px rgba(255, 255, 255, 0.52);
+}
+
+:deep(.norsk-detail-marker-core svg) {
+  width: 22px;
+  height: 22px;
+}
+
+@keyframes norsk-detail-marker-pulse {
+  0% {
+    opacity: 0.68;
+    transform: scale(0.72);
+  }
+
+  70% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :deep(.norsk-detail-marker-pulse) {
+    animation: none;
+    opacity: 0.28;
+    transform: scale(1);
+  }
 }
 </style>
