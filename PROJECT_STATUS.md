@@ -16,8 +16,8 @@ Este documento es una guía de handoff para retomar el proyecto con contexto. Pa
 
 Al 27 de diciembre de 2026:
 
-- Antes de incorporar Listing Application Statuses, `main` estaba limpio y sincronizado con `origin/main`.
-- Último commit incluido en ese estado previo: `2767e4c` — `Add Marcos Perren employer leads as opt-in prospecting source`.
+- Antes de incorporar Listing Application Statuses, la copia local estaba limpia en `2767e4c` — `Add Marcos Perren employer leads as opt-in prospecting source`.
+- Durante la integración de este cambio se incorporaron actualizaciones remotas de datos hasta `918021f` — `Update listing data`.
 - La aplicación se publica como frontend estático sin servidor propio; favoritos y Listing Application Statuses usan tablas externas mínimas de Supabase.
 - GitHub Actions compila `dist/` y publica en GitHub Pages en cada push a `main`.
 - `VITE_CARTO_API_KEY` está configurado como secret de GitHub Actions para el mapa.
