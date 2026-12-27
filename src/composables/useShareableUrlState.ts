@@ -1,5 +1,5 @@
 import { nextTick, shallowRef, watch } from 'vue';
-import type { ListingCategory, ListingSource, ListingZoneId } from '@/types/norsk';
+import type { ListingApplicationStatusFilter, ListingCategory, ListingSource, ListingZoneId } from '@/types/norsk';
 import {
   JOB_CATEGORY_LABELS,
   LISTING_SOURCE_OPTIONS,
@@ -18,6 +18,7 @@ const MANAGED_URL_KEYS = [
   'view',
   'categories',
   'favorites',
+  'application',
   'published',
   'zones',
   'sources',
@@ -56,6 +57,10 @@ const isListingCategory = (value: string | null): value is ListingCategory => {
   return Boolean(value && LISTING_CATEGORIES.includes(value as ListingCategory));
 };
 
+const isApplicationStatusFilter = (value: string | null): value is ListingApplicationStatusFilter => {
+  return value === 'all' || value === 'active' || value === 'rejected';
+};
+
 const parseVisibleCategories = (value: string | null): Record<ListingCategory, boolean> => {
   if (value === 'none') return { employment: false, rental: false };
   const categories = orderedUrlValues(value, LISTING_CATEGORIES);
@@ -83,12 +88,14 @@ export function useShareableUrlState() {
     selectedListingSources,
     maxPublicationAgeDays,
     showFavoritesOnly,
+    applicationStatusFilter,
     setJobCategories,
     setMaxMonthlyRent,
     setListingZones,
     setListingSources,
     setMaxPublicationAgeDays,
     setShowFavoritesOnly,
+    setApplicationStatusFilter,
   } = useListings();
   const { query } = useListingSearch();
 
@@ -119,6 +126,7 @@ export function useShareableUrlState() {
     }
 
     if (showFavoritesOnly.value) params.set('favorites', '1');
+    if (applicationStatusFilter.value !== 'all') params.set('application', applicationStatusFilter.value);
     if (maxPublicationAgeDays.value !== null) params.set('published', String(maxPublicationAgeDays.value));
 
     const zones = orderedSelectedValues<ListingZoneId>(selectedListingZones.value, LISTING_ZONE_IDS);
@@ -176,6 +184,8 @@ export function useShareableUrlState() {
 
     query.value = params.get('q') ?? '';
     setShowFavoritesOnly(parseBooleanParam(params.get('favorites')));
+    const applicationStatusParam = params.get('application');
+    setApplicationStatusFilter(isApplicationStatusFilter(applicationStatusParam) ? applicationStatusParam : 'all');
     setMaxPublicationAgeDays(parseIntegerParam(params.get('published'), true));
     setListingZones(orderedUrlValues(params.get('zones'), LISTING_ZONE_IDS));
     setListingSources(orderedUrlValues(params.get('sources'), LISTING_SOURCE_IDS));
@@ -232,6 +242,7 @@ export function useShareableUrlState() {
       selectedListingSources.value,
       maxPublicationAgeDays.value,
       showFavoritesOnly.value,
+      applicationStatusFilter.value,
       mapStore.selectedCategory,
       mapStore.visibleCategories.employment,
       mapStore.visibleCategories.rental,

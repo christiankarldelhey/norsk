@@ -1,7 +1,9 @@
 import { computed, shallowRef, watch, type ComputedRef } from 'vue';
 import MiniSearch, { type SearchResult } from 'minisearch';
 import type { JobPosting, NorskListing, RentalListing } from '@/types/norsk';
+import { APPLICATION_STATUS_LIST_PRIORITIES } from '@/utils/applicationStatus';
 import { getJobCategoryLabel, matchesListingSourceSelection } from '@/utils/listings';
+import { useApplicationStatuses } from './useApplicationStatuses';
 import { useListings } from './useListings';
 import { useFavorites } from './useFavorites';
 import { useMapStore } from '../store/mapStore';
@@ -132,6 +134,7 @@ const initializeListingSearch = () => {
   const mapStore = useMapStore();
   const { allJobPostings, allRentalListings, selectedListingSources } = useListings();
   const { isFavorite } = useFavorites();
+  const { getApplicationStatus } = useApplicationStatuses();
 
   const searchDocuments = computed<SearchDocument[]>(() => {
     return [...allJobPostings.value, ...allRentalListings.value].map((listing) => ({
@@ -180,7 +183,10 @@ const initializeListingSearch = () => {
         && (!listing.unavailable || isFavorite(listing.id))
         && matchesListingSourceSelection(listing, selectedListingSources.value));
     });
-    return sortSearchResults(scopedResults, listingById.value);
+    return sortSearchResults(scopedResults, listingById.value).sort((a, b) => {
+      return APPLICATION_STATUS_LIST_PRIORITIES[getApplicationStatus(a.id)]
+        - APPLICATION_STATUS_LIST_PRIORITIES[getApplicationStatus(b.id)];
+    });
   });
 
   watch(query, (value) => {

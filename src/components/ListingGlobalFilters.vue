@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
-import { CalendarDays, ChevronDown, Heart, MapPin, Newspaper } from 'lucide-vue-next';
-import type { ListingCategory, ListingSource, NorskListing } from '@/types/norsk';
+import { CalendarDays, Check, ChevronDown, Heart, ListChecks, MapPin, Newspaper } from 'lucide-vue-next';
+import type { ListingApplicationStatusFilter, ListingCategory, ListingSource, NorskListing } from '@/types/norsk';
+import { APPLICATION_STATUS_FILTER_OPTIONS, matchesApplicationStatusFilter } from '@/utils/applicationStatus';
 import {
   DEFAULT_ACTIVE_LISTING_SOURCES,
   OPT_IN_LISTING_SOURCES,
@@ -15,6 +16,7 @@ import {
   matchesListingZoneSelection,
   matchesPublicationWindow,
 } from '@/utils/listings';
+import { useApplicationStatuses } from '../composables/useApplicationStatuses';
 import { useFavorites } from '../composables/useFavorites';
 import { useListings } from '../composables/useListings';
 
@@ -23,6 +25,7 @@ const props = defineProps<{
 }>();
 
 const publicationWindowGroupName = `publication-window-${useId()}`;
+const applicationStatusGroupName = `application-status-${useId()}`;
 
 const {
   allJobPostings,
@@ -33,6 +36,7 @@ const {
   selectedListingSources,
   maxPublicationAgeDays,
   showFavoritesOnly,
+  applicationStatusFilter,
   toggleListingZone,
   clearListingZones,
   isListingSourceSelected,
@@ -41,9 +45,11 @@ const {
   setMaxPublicationAgeDays,
   clearPublicationWindow,
   setShowFavoritesOnly,
+  setApplicationStatusFilter,
 } = useListings();
 
 const { isFavorite } = useFavorites();
+const { getApplicationStatus } = useApplicationStatuses();
 
 const categoryListings = computed<NorskListing[]>(() => {
   return props.category === 'employment' ? allJobPostings.value : allRentalListings.value;
@@ -63,10 +69,18 @@ const matchesFavoriteSelection = (listing: NorskListing): boolean => {
   return !showFavoritesOnly.value || isFavorite(listing.id);
 };
 
-const matchesSharedCountFilters = (listing: NorskListing): boolean => {
+const matchesApplicationStatusSelection = (listing: NorskListing): boolean => {
+  return matchesApplicationStatusFilter(getApplicationStatus(listing.id), applicationStatusFilter.value);
+};
+
+const matchesBaseCountFilters = (listing: NorskListing): boolean => {
   return matchesListingSourceSelection(listing, selectedListingSources.value)
     && matchesPublicationWindow(listing.publishedAt, maxPublicationAgeDays.value)
     && matchesCategorySpecificFilter(listing);
+};
+
+const matchesSharedCountFilters = (listing: NorskListing): boolean => {
+  return matchesBaseCountFilters(listing) && matchesApplicationStatusSelection(listing);
 };
 
 const matchesZoneCountScope = (listing: NorskListing): boolean => {
@@ -77,12 +91,19 @@ const matchesSourceCountScope = (listing: NorskListing): boolean => {
   return matchesListingZoneSelection(listing, selectedListingZones.value)
     && (OPT_IN_LISTING_SOURCES.has(listing.source) || matchesPublicationWindow(listing.publishedAt, maxPublicationAgeDays.value))
     && matchesCategorySpecificFilter(listing)
-    && matchesFavoriteSelection(listing);
+    && matchesFavoriteSelection(listing)
+    && matchesApplicationStatusSelection(listing);
 };
 
 const matchesFavoriteCountScope = (listing: NorskListing): boolean => {
   return matchesListingZoneSelection(listing, selectedListingZones.value)
     && matchesSharedCountFilters(listing);
+};
+
+const matchesApplicationStatusCountScope = (listing: NorskListing): boolean => {
+  return matchesListingZoneSelection(listing, selectedListingZones.value)
+    && matchesBaseCountFilters(listing)
+    && matchesFavoriteSelection(listing);
 };
 
 const zoneOptions = computed(() => {
@@ -107,6 +128,27 @@ const sourceOptions = computed(() => {
 
 const favoriteListingsCount = computed(() => {
   return categoryListings.value.filter((listing) => isFavorite(listing.id) && matchesFavoriteCountScope(listing)).length;
+});
+
+const applicationStatusOptions = computed(() => {
+  const counts: Record<ListingApplicationStatusFilter, number> = {
+    all: 0,
+    active: 0,
+    rejected: 0,
+  };
+
+  for (const listing of categoryListings.value) {
+    if (!matchesApplicationStatusCountScope(listing)) continue;
+    counts.all += 1;
+    const status = getApplicationStatus(listing.id);
+    if (status === 'applied' || status === 'in_progress') counts.active += 1;
+    if (status === 'rejected') counts.rejected += 1;
+  }
+
+  return APPLICATION_STATUS_FILTER_OPTIONS.map((option) => ({
+    ...option,
+    count: counts[option.value],
+  }));
 });
 
 const handleFavoritesOnlyChange = (event: Event) => {
@@ -146,6 +188,18 @@ const publicationButtonClass = (days: number | null): string => {
     : 'border-gray-200 bg-white text-gray-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900';
 };
 
+const applicationStatusRowClass = (value: ListingApplicationStatusFilter): string => {
+  return applicationStatusFilter.value === value
+    ? 'border-slate-300 bg-white shadow-sm'
+    : 'border-transparent hover:bg-white';
+};
+
+const applicationStatusCheckClass = (value: ListingApplicationStatusFilter): string => {
+  return applicationStatusFilter.value === value
+    ? 'border-slate-700 bg-slate-700 text-white'
+    : 'border-gray-300 bg-white text-transparent';
+};
+
 const activeSourceCount = computed(() => {
   return selectedListingSources.value.length || DEFAULT_ACTIVE_LISTING_SOURCES.length;
 });
@@ -157,6 +211,48 @@ const isOnlyActiveSource = (source: ListingSource): boolean => {
 
 <template>
   <div class="mb-3 space-y-3 border-b border-gray-100 pb-3">
+    <details class="group">
+      <summary class="flex cursor-pointer list-none items-center justify-between rounded-xl px-1 py-1 text-sm font-semibold transition-colors hover:bg-secondary [&::-webkit-details-marker]:hidden">
+        <span class="flex items-center gap-2">
+          <ListChecks class="h-4 w-4 text-gray-500" />
+          Estado de aplicación
+          <span v-if="applicationStatusFilter !== 'all'" class="rounded-full bg-slate-700 px-2 py-0.5 text-xs font-bold text-white">
+            1
+          </span>
+        </span>
+        <ChevronDown class="h-4 w-4 text-gray-500 transition-transform group-open:rotate-180" />
+      </summary>
+
+      <div class="mt-2 rounded-xl border bg-gray-50 p-2">
+        <p class="px-2 pb-2 text-xs text-gray-500">Por defecto se muestran todos; elige una vista de seguimiento.</p>
+        <div class="space-y-1" role="radiogroup" aria-label="Filtrar por estado de aplicación">
+          <label
+            v-for="option in applicationStatusOptions"
+            :key="option.value"
+            class="flex cursor-pointer items-center gap-2 rounded-lg border px-2 py-2 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-slate-400"
+            :class="applicationStatusRowClass(option.value)">
+            <input
+              type="radio"
+              class="sr-only"
+              :name="applicationStatusGroupName"
+              :checked="applicationStatusFilter === option.value"
+              @change="setApplicationStatusFilter(option.value)" />
+            <span
+              class="flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors"
+              :class="applicationStatusCheckClass(option.value)"
+              aria-hidden="true">
+              <Check class="h-3 w-3" />
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-semibold text-slate-800">{{ option.label }}</span>
+              <span class="block text-xs text-gray-500">{{ option.description }}</span>
+            </span>
+            <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-bold text-gray-500">{{ option.count }}</span>
+          </label>
+        </div>
+      </div>
+    </details>
+
     <details class="group">
       <summary class="flex cursor-pointer list-none items-center justify-between rounded-xl px-1 py-1 text-sm font-semibold transition-colors hover:bg-secondary [&::-webkit-details-marker]:hidden">
         <span class="flex items-center gap-2">

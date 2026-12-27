@@ -4,7 +4,10 @@ import { ArrowLeft, ExternalLink, Heart, Languages, MapPin } from 'lucide-vue-ne
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import type { NorskListing } from '@/types/norsk';
+import ApplicationStatusBadge from './ApplicationStatusBadge.vue';
+import ApplicationStatusSelect from './ApplicationStatusSelect.vue';
+import type { ListingApplicationStatus, NorskListing } from '@/types/norsk';
+import { useApplicationStatuses } from '../composables/useApplicationStatuses';
 import { useFavorites } from '../composables/useFavorites';
 import { useListings } from '../composables/useListings';
 import { useMapStore } from '../store/mapStore';
@@ -32,10 +35,15 @@ const rental = computed(() => props.listing.category === 'rental' ? props.listin
 const heroImage = computed(() => props.listing.imageUrl || rental.value?.images?.[0]);
 const showOriginal = shallowRef(false);
 const { isFavorite, toggleFavorite } = useFavorites();
+const { getApplicationStatus, setApplicationStatus } = useApplicationStatuses();
 const { getCoveringOffer } = useListings();
 const mapStore = useMapStore();
 
 const isListingFavorite = computed(() => isFavorite(props.listing.id));
+const listingApplicationStatus = computed<ListingApplicationStatus>({
+  get: () => getApplicationStatus(props.listing.id),
+  set: (status) => setApplicationStatus(props.listing.id, status),
+});
 const favoriteButtonLabel = computed(() => isListingFavorite.value ? 'Guardado en favoritos' : 'Guardar en favoritos');
 const favoriteButtonClass = computed(() => {
   if (!isListingFavorite.value) return 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50';
@@ -117,6 +125,7 @@ const salaryLabel = computed(() => {
           </Badge>
           <Badge variant="outline" class="text-gray-600">{{ getSourceLabel(listing.source) }}</Badge>
           <Badge v-if="listing.unavailable" class="bg-slate-100 text-slate-700 hover:bg-slate-100">No disponible</Badge>
+          <ApplicationStatusBadge :status="listingApplicationStatus" />
           <button
             v-if="hasTranslation"
             type="button"
@@ -242,26 +251,28 @@ const salaryLabel = computed(() => {
         </p>
       </div>
 
-      <div class="grid grid-cols-2 gap-2">
+      <div class="grid grid-cols-[1.15fr_0.85fr] gap-2">
         <Button
           type="button"
           variant="outline"
-          class="h-10 border px-3 text-xs font-semibold"
+          class="h-10 min-w-0 border px-3 text-xs font-semibold"
           :class="favoriteButtonClass"
           :aria-pressed="isListingFavorite"
           @click="toggleListingFavorite">
           <Heart class="mr-1.5 h-4 w-4" :class="{ 'fill-current': isListingFavorite }" />
           <span class="truncate">{{ favoriteButtonLabel }}</span>
         </Button>
-        <Button v-if="listing.unavailable" type="button" disabled class="h-10 px-3 text-xs font-semibold">
-          Anuncio no disponible
-        </Button>
-        <Button v-else as-child class="h-10 bg-accent px-3 text-xs font-semibold text-white hover:bg-accent/90">
-          <a :href="listing.sourceUrl" target="_blank" rel="noopener noreferrer">
-            {{ isEmployerLead ? 'Ver sitio web' : 'Ver anuncio original' }} <ExternalLink class="ml-1.5 h-4 w-4" />
-          </a>
-        </Button>
+        <ApplicationStatusSelect v-model="listingApplicationStatus" />
       </div>
+
+      <Button v-if="listing.unavailable" type="button" disabled class="mt-2 h-11 w-full px-3 text-xs font-semibold">
+        Anuncio no disponible
+      </Button>
+      <Button v-else as-child class="mt-2 h-11 w-full bg-accent px-3 text-xs font-semibold text-white hover:bg-accent/90">
+        <a :href="listing.sourceUrl" target="_blank" rel="noopener noreferrer">
+          {{ isEmployerLead ? 'Ver sitio web' : 'Ver anuncio original' }} <ExternalLink class="ml-1.5 h-4 w-4" />
+        </a>
+      </Button>
     </footer>
   </article>
 </template>

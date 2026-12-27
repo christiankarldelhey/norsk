@@ -17,6 +17,7 @@ const {
   selectedListingSources,
   maxPublicationAgeDays,
   showFavoritesOnly,
+  applicationStatusFilter,
   availableJobCategories,
   toggleJobCategory,
   clearJobCategories,
@@ -60,7 +61,8 @@ const hasSharedFilter = computed(() => {
   return selectedListingZones.value.length > 0
     || selectedListingSources.value.length > 0
     || maxPublicationAgeDays.value !== null
-    || showFavoritesOnly.value;
+    || showFavoritesOnly.value
+    || applicationStatusFilter.value !== 'all';
 });
 
 const hasAnyFilter = computed(() => hasActiveFilter.value || hasSharedFilter.value);

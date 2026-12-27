@@ -17,14 +17,14 @@ npm run build
 
 ## Producción
 
-La app se publica como frontend estático en GitHub Pages, sin servidor propio. La única dependencia runtime externa es una tabla mínima de Supabase para sincronizar favoritos. GitHub Actions compila `dist/` y publica producción en cada push a `main`:
+La app se publica como frontend estático en GitHub Pages, sin servidor propio. La única dependencia runtime externa es Supabase, con tablas mínimas para sincronizar favoritos y Listing Application Statuses. GitHub Actions compila `dist/` y publica producción en cada push a `main`:
 
 - Producción: <https://christiankarldelhey.github.io/norsk/>
 - Workflow: `.github/workflows/deploy.yml`
 
-La key frontend del mapa se configura como GitHub Actions secret `VITE_CARTO_API_KEY`. Para favoritos se usan `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`; la publishable key queda expuesta en el frontend por diseño y las políticas de `supabase/favorites.sql` la limitan a leer, insertar y borrar IDs en la tabla compartida. `GEMINI_API_KEY` solo se usa para actualizar/traducir datos y no debe subirse como secreto del frontend.
+La key frontend del mapa se configura como GitHub Actions secret `VITE_CARTO_API_KEY`. Para favoritos y estados de aplicación se usan `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`; la publishable key queda expuesta en el frontend por diseño y las políticas de `supabase/favorites.sql` y `supabase/listing_application_statuses.sql` la limitan a operar sobre esas tablas compartidas. `GEMINI_API_KEY` solo se usa para actualizar/traducir datos y no debe subirse como secreto del frontend.
 
-La tabla de favoritos se crea ejecutando `supabase/favorites.sql` en el SQL Editor de Supabase. Para desarrollo local, copiar `.env.example` a `.env` y completar las dos variables de Supabase.
+Las tablas compartidas se crean ejecutando `supabase/favorites.sql` y `supabase/listing_application_statuses.sql` en el SQL Editor de Supabase. Los estados usan las claves `applied`, `in_progress` y `rejected`; la ausencia de fila representa el estado inicial sin seguimiento. Para desarrollo local, copiar `.env.example` a `.env` y completar las dos variables de Supabase.
 
 ## URLs compartibles
 
@@ -38,6 +38,7 @@ Parámetros soportados:
 | `view` | vista activa: `employment` o `rental` |
 | `categories` | categorías visibles; omitido significa ambas, `none` significa ninguna |
 | `favorites` | `1` activa “Solo favoritos” |
+| `application` | filtra Listing Application Status: `active` para aplicados/en progreso o `rejected` para rechazados; omitido muestra todos |
 | `published` | edad máxima de publicación en días calendario (`0` hoy, `2` últimos 3 días, `6` últimos 7 días) |
 | `zones` | IDs de Listing Zone separados por coma |
 | `sources` | fuentes separadas por coma (`eures`, `finn`, `marcos_perren`) |

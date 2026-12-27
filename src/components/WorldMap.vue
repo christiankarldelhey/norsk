@@ -5,10 +5,12 @@ import 'leaflet.markercluster';
 import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import Spinner from './Spinner.vue';
 import type { bbox, center, NorskListing } from '@/types/norsk';
+import { useApplicationStatuses } from '../composables/useApplicationStatuses';
 import { useMap } from '../composables/useMap';
 import { useListings } from '../composables/useListings';
 import { useMobile } from '../composables/useMobile';
 import { useMapStore } from '../store/mapStore';
+import { APPLICATION_STATUS_VISUALS } from '@/utils/applicationStatus';
 import { getListingPlace, getListingPosition, getRentalPriceLabel } from '@/utils/listings';
 
 const props = defineProps<{
@@ -19,6 +21,7 @@ const { isMobile } = useMobile();
 const mapStore = useMapStore();
 const { initializeLeaflet, mapsList } = useMap();
 const { listingsLoading, leadCoverage } = useListings();
+const { applicationStatuses, getApplicationStatus } = useApplicationStatuses();
 const mapRef = useTemplateRef<any>('mapRef');
 const mapReady = computed(() => mapStore.center.length === 2);
 const isReady = computed(() => mapReady.value);
@@ -44,15 +47,20 @@ const getMarkerIcon = (listing: NorskListing, selected = false): L.Icon<L.IconOp
   const size = selected ? 38 : 32;
   const isLead = listing.source === 'marcos_perren';
   const covered = isLead && leadCoverage.value.has(listing.id);
-  const color = listing.unavailable
+  const applicationStatus = getApplicationStatus(listing.id);
+  const statusVisual = APPLICATION_STATUS_VISUALS[applicationStatus];
+  const rejected = applicationStatus === 'rejected';
+  const color = listing.unavailable || rejected
     ? '#64748b'
     : isLead
       ? (selected ? MARCOS_PERREN_SELECTED_COLOR : MARCOS_PERREN_COLOR)
       : selected ? config.selectedColor : config.color;
-  const opacity = covered && !selected ? 0.45 : 1;
+  const baseOpacity = covered && !selected ? 0.45 : 1;
+  const opacity = rejected && !selected ? baseOpacity * 0.72 : baseOpacity;
+  const grayscale = rejected ? 'grayscale(0.9)' : 'none';
 
   return L.divIcon({
-    html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:${color};border:3px solid white;box-shadow:0 8px 20px rgba(15,23,42,.28);display:flex;align-items:center;justify-content:center;transform:translateZ(0);opacity:${opacity};">${config.svg}</div>`,
+    html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:${color};border:4px solid ${statusVisual.borderColor};box-shadow:0 0 0 3px ${statusVisual.haloColor},0 8px 20px rgba(15,23,42,.28);display:flex;align-items:center;justify-content:center;transform:translateZ(0);opacity:${opacity};filter:${grayscale};">${config.svg}</div>`,
     className: 'norsk-marker',
     iconSize: [size, size],
     iconAnchor: [size / 2, size],
@@ -62,7 +70,9 @@ const getMarkerIcon = (listing: NorskListing, selected = false): L.Icon<L.IconOp
 
 const getDetailMarkerIcon = (listing: NorskListing): L.DivIcon => {
   const config = markerIcons[listing.category];
-  const color = listing.unavailable
+  const applicationStatus = getApplicationStatus(listing.id);
+  const statusVisual = APPLICATION_STATUS_VISUALS[applicationStatus];
+  const color = listing.unavailable || applicationStatus === 'rejected'
     ? '#64748b'
     : listing.source === 'marcos_perren'
       ? MARCOS_PERREN_SELECTED_COLOR
@@ -70,7 +80,7 @@ const getDetailMarkerIcon = (listing: NorskListing): L.DivIcon => {
   const size = 64;
 
   return L.divIcon({
-    html: `<div class="norsk-detail-marker" style="--marker-color:${color};width:${size}px;height:${size}px;"><span class="norsk-detail-marker-pulse"></span><span class="norsk-detail-marker-core">${config.svg}</span></div>`,
+    html: `<div class="norsk-detail-marker" style="--marker-color:${color};--marker-status-border:${statusVisual.borderColor};--marker-status-halo:${statusVisual.haloColor};width:${size}px;height:${size}px;"><span class="norsk-detail-marker-pulse"></span><span class="norsk-detail-marker-core">${config.svg}</span></div>`,
     className: 'norsk-marker norsk-detail-marker-icon',
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
@@ -357,6 +367,20 @@ watch(
   }
 );
 
+watch(applicationStatuses, (statuses, previousStatuses) => {
+  const changedIds = [...new Set([...Object.keys(statuses), ...Object.keys(previousStatuses)])]
+    .filter((id) => statuses[id] !== previousStatuses[id]);
+  if (!changedIds.length) return;
+
+  const listingsById = new Map(props.listings.map((listing) => [listing.id, listing] as const));
+  for (const id of changedIds) {
+    const marker = markersById.get(id);
+    const listing = listingsById.get(id);
+    if (marker && listing) marker.setIcon(getMarkerIcon(listing, mapStore.selectedListing?.id === id));
+  }
+  if (mapStore.selectedListing && changedIds.includes(mapStore.selectedListing.id)) syncDetailHighlight();
+}, { flush: 'post' });
+
 watch(
   () => [mapStore.selectedListing, mapStore.detailOpen, mapStore.mobileDetailOpen] as const,
   ([listing, detailOpen, mobileDetailOpen]) => {
@@ -460,7 +484,7 @@ onBeforeUnmount(() => {
 :deep(.norsk-detail-marker-pulse) {
   position: absolute;
   inset: 0;
-  border: 3px solid var(--marker-color);
+  border: 3px solid var(--marker-status-border);
   border-radius: 9999px;
   opacity: 0;
   animation: norsk-detail-marker-pulse 1.8s ease-out infinite;
@@ -474,12 +498,12 @@ onBeforeUnmount(() => {
   height: 46px;
   align-items: center;
   justify-content: center;
-  border: 4px solid white;
+  border: 4px solid var(--marker-status-border);
   border-radius: 9999px;
   background: var(--marker-color);
   box-shadow:
     0 14px 32px rgba(15, 23, 42, 0.34),
-    0 0 0 5px rgba(255, 255, 255, 0.52);
+    0 0 0 5px var(--marker-status-halo);
 }
 
 :deep(.norsk-detail-marker-core svg) {

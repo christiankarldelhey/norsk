@@ -3,7 +3,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, useTemplateRef, watch }
 import type { ListingCategory, NorskListing } from '@/types/norsk';
 import ListingCard from './ListingCard.vue';
 import ListingFilters from './ListingFilters.vue';
+import { useApplicationStatuses } from '../composables/useApplicationStatuses';
 import { useListingListState } from '../composables/useListingListState';
+import { APPLICATION_STATUS_LIST_PRIORITIES } from '@/utils/applicationStatus';
 
 const props = defineProps<{
   listings: NorskListing[];
@@ -15,6 +17,7 @@ const emit = defineEmits<{
 }>();
 
 const listState = useListingListState();
+const { getApplicationStatus } = useApplicationStatuses();
 const initialVisibleCount = 25;
 const visibleCountStep = 50;
 const rootRef = useTemplateRef<HTMLElement>('root');
@@ -23,6 +26,10 @@ let restoreScrollFrame: number | undefined;
 
 const sortedListings = computed(() => {
   return [...props.listings].sort((a, b) => {
+    const statusPriorityDiff = APPLICATION_STATUS_LIST_PRIORITIES[getApplicationStatus(a.id)]
+      - APPLICATION_STATUS_LIST_PRIORITIES[getApplicationStatus(b.id)];
+    if (statusPriorityDiff) return statusPriorityDiff;
+
     if (props.category === 'employment') {
       return (b.publishedAt || '').localeCompare(a.publishedAt || '') || a.title.localeCompare(b.title, 'es');
     }

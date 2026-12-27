@@ -28,6 +28,10 @@ _Avoid_: saved item, liked listing, bookmark
 A Favorite Listing whose source advertisement is no longer active but whose last stored Listing information is preserved for reference. It is the same Listing in an unavailable state, not a new active opportunity.
 _Avoid_: expired favorite, disabled listing, zombie listing
 
+**Listing Application Status**:
+The personal follow-up stage of a Listing: none, applied, in progress, or rejected. Applied means the user has contacted the employer or housing advertiser; in progress means the other party has responded and acceptance is still being determined; rejected means the application is no longer being pursued. It is a user-specific annotation on the same Listing, independent of its Listing Category and Favorite status.
+_Avoid_: application state, offer status, cancellation
+
 **Job Posting**:
 A concrete employment opportunity advertised for a location in Norway.
 _Avoid_: job, vacancy, position, employment ad

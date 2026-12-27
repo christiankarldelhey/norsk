@@ -1,6 +1,6 @@
 # Estado del proyecto Norsk
 
-Última actualización de este documento: 18 de diciembre de 2026.
+Última actualización de este documento: 27 de diciembre de 2026.
 
 Este documento es una guía de handoff para retomar el proyecto con contexto. Para el vocabulario del dominio ver `CONTEXT.md`; para comandos y operación diaria ver `README.md`.
 
@@ -14,16 +14,15 @@ Este documento es una guía de handoff para retomar el proyecto con contexto. Pa
 
 ## Estado operativo actual
 
-Al 18 de diciembre de 2026:
+Al 27 de diciembre de 2026:
 
-- Al momento de escribir este handoff, antes de commitear esta documentación, `main` estaba limpio y sincronizado con `origin/main`.
-- Último commit funcional incluido en ese estado: `7cd4fd3` — `Filter sidebar listings by map viewport`.
-- Ese push ya desplegó correctamente en GitHub Pages.
-- La aplicación se publica como frontend estático sin servidor propio; los favoritos usan una tabla externa mínima de Supabase.
+- Antes de incorporar Listing Application Statuses, `main` estaba limpio y sincronizado con `origin/main`.
+- Último commit incluido en ese estado previo: `2767e4c` — `Add Marcos Perren employer leads as opt-in prospecting source`.
+- La aplicación se publica como frontend estático sin servidor propio; favoritos y Listing Application Statuses usan tablas externas mínimas de Supabase.
 - GitHub Actions compila `dist/` y publica en GitHub Pages en cada push a `main`.
 - `VITE_CARTO_API_KEY` está configurado como secret de GitHub Actions para el mapa.
 - `GEMINI_API_KEY` se usa en el workflow de actualización y puede existir localmente para traducir/categorizar datos. No debe exponerse en frontend ni subirse al repositorio.
-- Supabase requiere las variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`; la tabla compartida se define en `supabase/favorites.sql`.
+- Supabase requiere las variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`; las tablas compartidas se definen en `supabase/favorites.sql` y `supabase/listing_application_statuses.sql`.
 
 ## Qué hace hoy la aplicación
 
@@ -43,6 +42,7 @@ Funcionalidades principales ya implementadas:
   - empleos por Job Category
   - alquileres por Estimated Monthly Rent máximo
 - Favorite Listings sincronizados por ID en Supabase, con corazón en tarjetas y filtro "Solo favoritos".
+- Listing Application Statuses sincronizados en Supabase con cuatro estados de seguimiento: sin estado, aplicado, en progreso y rechazado. Se editan desde el detalle, se muestran como badge en tarjetas y cabecera del detalle, priorizan en progreso/aplicado al inicio de listas y resultados, tienen filtro compartido (todos/activos/rechazados) y se reflejan como aureola blanca, amarilla, verde o gris en los markers del mapa; los rechazados además se atenúan/grisean.
 - Archived Favorite Listings conservados como snapshots cuando la fuente original desaparece; se muestran como no disponibles y sin acción externa activa.
 - URLs compartibles que representan búsqueda, filtros, categorías activas y Listing abierto en detalle mediante query params compatibles con GitHub Pages.
 - Listing Search basado en texto sobre título, empleador/ocupación, ubicación, categorías y descripción.
@@ -131,6 +131,7 @@ Importante:
 | `src/components/ListingFilters.vue` | Filtros por Job Category y Estimated Monthly Rent |
 | `src/composables/useListings.ts` | Carga, normalización, traducción, favoritos archivados y filtros de datos |
 | `src/composables/useFavorites.ts` | Cache local y sincronización remota compartida de Favorite Listings |
+| `src/composables/useApplicationStatuses.ts` | Cache local y sincronización remota compartida de Listing Application Statuses |
 | `src/composables/useListingSearch.ts` | Índice MiniSearch, debounce, ranking y estado de resultados |
 | `src/composables/useShareableUrlState.ts` | Sincronización bidireccional de búsqueda, filtros, categorías y detalle con query params |
 | `src/composables/useListingListState.ts` | Estado de scroll/expanders de listas |
@@ -143,7 +144,7 @@ Importante:
 
 ## Decisiones y restricciones importantes
 
-- La app se publica estática a propósito. La frescura de Listings depende de correr el pipeline y publicar nuevos JSON; solo los IDs de Favorite Listings se sincronizan en runtime contra Supabase.
+- La app se publica estática a propósito. La frescura de Listings depende de correr el pipeline y publicar nuevos JSON; solo los IDs de Favorite Listings y los Listing Application Statuses se sincronizan en runtime contra Supabase.
 - `CONTEXT.md` es solamente glosario de dominio. No usarlo como spec, notas de implementación ni lista de pendientes.
 - Las EURES-Linked FINN Job Postings conservan `euresId` como provenance. No tratarlas como duplicados independientes de FINN.
 - No hay framework de tests unitarios configurado actualmente. Verificación principal:

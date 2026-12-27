@@ -12,6 +12,9 @@ export type ListingZoneId =
 export type LocationPrecision = 'exact' | 'approximate';
 export type RentalType = 'temporary' | 'long_term';
 export type PricePeriod = 'night' | 'week' | 'month';
+export type ActiveListingApplicationStatus = 'applied' | 'in_progress' | 'rejected';
+export type ListingApplicationStatus = 'none' | ActiveListingApplicationStatus;
+export type ListingApplicationStatusFilter = 'all' | 'active' | 'rejected';
 
 export interface ListingLocation {
   latitude: number;

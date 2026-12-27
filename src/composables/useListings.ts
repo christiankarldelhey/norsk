@@ -3,8 +3,10 @@ import jobPostingsUrl from '@/data/job-postings.json?url';
 import rentalListingsUrl from '@/data/rental-listings.json?url';
 import listingTranslationsUrl from '@/data/listing-translations.json?url';
 import favoriteListingsArchiveUrl from '@/data/favorite-listings-archive.json?url';
-import type { JobPosting, ListingSource, ListingTranslations, ListingZoneId, NorskListing, RentalListing } from '@/types/norsk';
+import type { JobPosting, ListingApplicationStatusFilter, ListingSource, ListingTranslations, ListingZoneId, NorskListing, RentalListing } from '@/types/norsk';
+import { useApplicationStatuses } from './useApplicationStatuses';
 import { useFavorites } from './useFavorites';
+import { matchesApplicationStatusFilter } from '@/utils/applicationStatus';
 import {
   DEFAULT_ACTIVE_LISTING_SOURCES,
   JOB_CATEGORY_LABELS,
@@ -31,7 +33,9 @@ const selectedListingZones = shallowRef<ListingZoneId[]>([]);
 const selectedListingSources = shallowRef<ListingSource[]>([]);
 const maxPublicationAgeDays = shallowRef<number | null>(null);
 const showFavoritesOnly = shallowRef(false);
+const applicationStatusFilter = shallowRef<ListingApplicationStatusFilter>('all');
 const { isFavorite } = useFavorites();
+const { getApplicationStatus } = useApplicationStatuses();
 
 const mergeUnavailableFavorites = <T extends NorskListing>(activeListings: T[], archivedListings: T[]): T[] => {
   const activeIds = new Set(activeListings.map((listing) => listing.id));
@@ -75,6 +79,7 @@ void loadListings();
 const matchesSharedListingFilters = (listing: NorskListing): boolean => {
   if (listing.unavailable && !isFavorite(listing.id)) return false;
   if (showFavoritesOnly.value && !isFavorite(listing.id)) return false;
+  if (!matchesApplicationStatusFilter(getApplicationStatus(listing.id), applicationStatusFilter.value)) return false;
   if (!matchesListingZoneSelection(listing, selectedListingZones.value)) return false;
   if (!matchesListingSourceSelection(listing, selectedListingSources.value)) return false;
   if (OPT_IN_LISTING_SOURCES.has(listing.source)) return true;
@@ -198,6 +203,11 @@ const setShowFavoritesOnly = (value: boolean) => {
   showFavoritesOnly.value = Boolean(value);
 };
 
+const setApplicationStatusFilter = (value: ListingApplicationStatusFilter) => {
+  if (!['all', 'active', 'rejected'].includes(value)) return;
+  applicationStatusFilter.value = value;
+};
+
 const clearListingFilters = () => {
   selectedJobCategories.value = [];
   maxMonthlyRent.value = null;
@@ -205,6 +215,7 @@ const clearListingFilters = () => {
   selectedListingSources.value = [];
   maxPublicationAgeDays.value = null;
   showFavoritesOnly.value = false;
+  applicationStatusFilter.value = 'all';
 };
 
 const leadCoverage = computed<Map<string, string>>(() => {
@@ -254,6 +265,7 @@ export function useListings() {
     selectedListingSources,
     maxPublicationAgeDays,
     showFavoritesOnly,
+    applicationStatusFilter,
     availableJobCategories,
     setJobCategories,
     toggleJobCategory,
@@ -269,6 +281,7 @@ export function useListings() {
     setMaxPublicationAgeDays,
     clearPublicationWindow,
     setShowFavoritesOnly,
+    setApplicationStatusFilter,
     clearListingFilters,
     leadCoverage,
     getCoveringOfferId,

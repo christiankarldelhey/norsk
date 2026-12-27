@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { Briefcase, Heart, Home, MapPin } from 'lucide-vue-next';
+import ApplicationStatusBadge from './ApplicationStatusBadge.vue';
 import type { NorskListing } from '@/types/norsk';
+import { useApplicationStatuses } from '../composables/useApplicationStatuses';
 import { useFavorites } from '../composables/useFavorites';
 import {
   formatDate,
@@ -22,6 +25,8 @@ const emit = defineEmits<{
 }>();
 
 const { isFavorite } = useFavorites();
+const { getApplicationStatus } = useApplicationStatuses();
+const applicationStatus = computed(() => getApplicationStatus(props.listing.id));
 
 const getPrimaryMeta = (listing: NorskListing): string => {
   return listing.category === 'employment' ? getEmploymentSummary(listing) : getRentalPriceLabel(listing);
@@ -67,6 +72,9 @@ const getListingImage = (listing: NorskListing): string | undefined => {
         class="absolute left-1.5 top-1.5 rounded-full bg-slate-900/85 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
         No disponible
       </span>
+      <ApplicationStatusBadge
+        :status="applicationStatus"
+        class="absolute bottom-1.5 left-1.5" />
       <span
         v-if="isFavorite(props.listing.id)"
         title="Guardado en favoritos"
